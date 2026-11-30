@@ -7,8 +7,8 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from zipfile import BadZipFile, LargeZipFile, ZipFile
 
-from ._xhtml_stream import xhtml_chunks
-from ._xml_stream import TextBuffer, read_xml
+from openxml_module._xhtml_stream import xhtml_chunks
+from openxml_module._xml_stream import TextBuffer, read_xml
 
 
 # =============================================================================
@@ -293,9 +293,9 @@ def _extract_xhtml_text(stream, output):
     """Emit mixed content in reading order, excluding entire skipped subtrees."""
     skip_depth = 0
 
-    def start(tag, attrs):
+    def start(tag, _attrs):
         nonlocal skip_depth
-        if skip_depth:
+        if skip_depth > 0:
             skip_depth += 1
             return
         name = tag.rsplit("}", 1)[-1].lower()
@@ -309,13 +309,13 @@ def _extract_xhtml_text(stream, output):
 
     def end(tag):
         nonlocal skip_depth
-        if skip_depth:
+        if skip_depth > 0:
             skip_depth -= 1
         elif tag.rsplit("}", 1)[-1].lower() in _BLOCK_ELEMENTS:
             output.paragraph_break()
 
     def text(value):
-        if not skip_depth:
+        if skip_depth == 0:
             output.text(value)
 
     read_xml(stream, start, end, text, chunks=xhtml_chunks(stream))

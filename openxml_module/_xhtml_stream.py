@@ -5,12 +5,11 @@ import re
 from html.entities import html5
 from xml.etree.ElementTree import ParseError
 
-from . import _xml_stream
-
+import openxml_module._xml_stream as _xml_stream
 
 _MARKUP_END = {"<!--": "-->", "<![CDATA[": "]]>", "<?": "?>"}
 _MARKUP = re.compile(r"<!--|<!\[CDATA\[|<\?|<!(?i:DOCTYPE)")
-_DTD_TOKEN = re.compile(r"""<!--|<\?|['"\[\]>]|<!(?:-)?$|<$""")
+_DTD_TOKEN = re.compile(r"""<!--|<\?|['"\[\]>]|<!-?$|<$""")
 _ENTITY = re.compile(r"&([A-Za-z][A-Za-z0-9]*);|&(?:[A-Za-z][A-Za-z0-9]*)?\Z")
 _ENTITY_CONTINUATION = re.compile(r"[A-Za-z0-9]*")
 _MAX_ENTITY_NAME = max(map(len, html5))
@@ -36,7 +35,7 @@ def xhtml_chunks(stream):
     """
     decoder = codecs.getincrementaldecoder("utf-8-sig")("replace")
     pending = ""
-    closer = ""
+    closer = None
     dtd = False
     brackets = 0
     long_entity = False
@@ -60,7 +59,10 @@ def xhtml_chunks(stream):
         pending = ""
         pos = 0
         if long_entity:
-            pos = _ENTITY_CONTINUATION.match(data).end()
+            continuation = _ENTITY_CONTINUATION.match(data)
+            # The pattern also matches an empty continuation.
+            assert continuation is not None
+            pos = continuation.end()
             if pos < len(data):
                 if data[pos] != ";":
                     raise ParseError("unterminated XHTML character reference")
@@ -70,7 +72,7 @@ def xhtml_chunks(stream):
                 yield data[:pos]
 
         while pos < len(data):
-            if closer:
+            if closer is not None:
                 end = data.find(closer, pos)
                 if end == -1:
                     # Keep a possible split closing delimiter for the next read.
@@ -82,7 +84,7 @@ def xhtml_chunks(stream):
                 end += len(closer)
                 if not dtd:
                     yield data[pos:end]
-                closer = ""
+                closer = None
                 pos = end
                 continue
 
@@ -114,7 +116,7 @@ def xhtml_chunks(stream):
                 if start != -1:
                     suffix = data[start:]
                     if any(opener.startswith(suffix) for opener in _MARKUP_END) or (
-                        "<!DOCTYPE".startswith(suffix.upper())
+                            "<!DOCTYPE".startswith(suffix.upper())
                     ):
                         pending = suffix
                         stop = start

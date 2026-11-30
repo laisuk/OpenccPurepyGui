@@ -3,7 +3,6 @@
 from xml.etree.ElementTree import ParseError
 from xml.parsers import expat
 
-
 XML_BUFFER_SIZE = 64 * 1024
 
 

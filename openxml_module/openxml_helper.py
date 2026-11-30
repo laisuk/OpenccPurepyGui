@@ -6,7 +6,7 @@ from typing import Dict, List, Optional, Tuple
 from zipfile import ZipFile
 
 import re
-from ._xml_stream import TextOutput, read_xml
+from openxml_module._xml_stream import TextOutput, read_xml
 
 
 # =============================================================================
@@ -275,7 +275,7 @@ def _extract_odf_content_xml(stream, output):
                 list_level += 1
             elif name in ("p", "h"):
                 paragraph_depth += 1
-                if list_level:
+                if list_level > 0:
                     tables.write("  " * (list_level - 1) + "- ")
             elif name == "tab":
                 tables.write("\t")
@@ -314,7 +314,7 @@ def _extract_odf_content_xml(stream, output):
     def text(value):
         # Table structure can be pretty-printed between cells and paragraphs.
         # Only paragraph content belongs in a recognized table's output rows.
-        if paragraph_depth or not tables.frames:
+        if paragraph_depth > 0 or not tables.frames:
             tables.write(value)
 
     read_xml(stream, start, end, text)
