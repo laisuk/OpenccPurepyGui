@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-import html
-import io
 import re
 import xml.etree.ElementTree as eT
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from zipfile import BadZipFile, LargeZipFile, ZipFile
+
+from ._xhtml_stream import xhtml_chunks
+from ._xml_stream import TextBuffer, read_xml
 
 
 # =============================================================================
@@ -71,44 +72,31 @@ def extract_epub_all_text(
         opf_dir = _get_dir(opf_path)
         manifest, spine = _load_opf(zf, opf_path)
 
-        out: List[str] = []
-
+        output = _EpubText()
         for idref in spine:
             item = manifest.get(idref)
-            if item is None:
+            if item is None or not _looks_like_html(item.media_type, item.href):
                 continue
-
-            if not _looks_like_html(item.media_type, item.href):
-                continue
-
             if skip_nav_documents and item.is_nav:
                 continue
 
             full_name = _combine_zip_path(opf_dir, item.href)
             try:
-                xml_bytes = zf.read(full_name)
+                entry = zf.open(full_name)
             except KeyError:
                 continue
 
-            if include_part_headings:
-                if out and not _ends_with_newline_chunks(out):
-                    out.append("\n")
-                out.append(f"=== {full_name} ===\n")
+            with entry:
+                if include_part_headings:
+                    output.heading(full_name, normalize_newlines)
+                output.chapter_started = False
+                _extract_xhtml_text(entry, output)
 
-            chapter_text = _extract_xhtml_text(xml_bytes)
-            out.append(chapter_text)
+            output.flush_space()
+            output.newlines(2 - output.trailing_newlines if output.chapter_started else 1)
 
-            if not _ends_with_newline_chunks(out):
-                out.append("\n")
-            out.append("\n")  # blank line between spine docs
-
-    text = "".join(out)
-
-    if normalize_newlines:
-        text = text.replace("\r\n", "\n").replace("\r", "\n")
-
-    text = _normalize_excess_blank_lines(text)
-    return text
+    # XML line endings and XHTML whitespace are normalized during parsing.
+    return output.buffer.getvalue()
 
 
 # =============================================================================
@@ -240,154 +228,98 @@ _BLOCK_ELEMENTS = {
 }
 
 _DOCTYPE_RE = re.compile(r"<!DOCTYPE[^>]*>", re.IGNORECASE | re.DOTALL)
-_XML_DECL_RE = re.compile(r"^\s*<\?xml[^>]*\?>", re.IGNORECASE)
-_ENTITY_RE = re.compile(r"&([A-Za-z][A-Za-z0-9]+);")
+_WHITESPACE = re.compile(r"\s+")
 
 
-def _extract_xhtml_text(xhtml_bytes: bytes) -> str:
-    """
-    Mirrors C# ExtractXhtmlText(Stream):
-    - skip depth inside skip-elements
-    - block elements -> EnsureParagraphBreak
-    - <br> -> newline
-    - text normalized: no runaway whitespace, no CJK smart spacing
-    """
-    # Sanitize DOCTYPE + named entities to make ET parsing reliable
-    xhtml_bytes = _sanitize_xhtml_bytes(xhtml_bytes)
+class _EpubText:
+    """Keep pending whitespace across callbacks and cap structural newlines."""
 
-    sb: List[str] = []
+    def __init__(self):
+        self.buffer = TextBuffer()
+        self.trailing_newlines = 0
+        self.pending_space = False
+        self.chapter_started = False
+
+    def heading(self, path, normalize_newlines):
+        if normalize_newlines:
+            path = path.replace("\r\n", "\n").replace("\r", "\n")
+        for chunk in re.split(r"(\n+)", f"=== {path} ==="):
+            if chunk.startswith("\n"):
+                self.newlines(len(chunk))
+            elif chunk:
+                self.write(chunk)
+        self.newlines(1)
+
+    def write(self, text):
+        self.buffer.write(text)
+        self.trailing_newlines = 0
+        self.chapter_started = True
+
+    def newlines(self, count):
+        count = min(count, 2 - self.trailing_newlines)
+        if count:
+            self.buffer.write("\n" * count)
+            self.trailing_newlines += count
+        self.chapter_started = True
+
+    def flush_space(self):
+        if self.pending_space:
+            self.write(" ")
+            self.pending_space = False
+
+    def paragraph_break(self):
+        self.pending_space = False
+        if self.chapter_started:
+            self.newlines(2 - self.trailing_newlines)
+
+    def text(self, text):
+        text = _WHITESPACE.sub(" ", text.replace("\u00ad", ""))
+        if not text:
+            return
+        if text.startswith(" "):
+            if self.chapter_started and not self.trailing_newlines:
+                self.pending_space = True
+            text = text[1:]
+        if not text:
+            return
+        self.flush_space()
+        self.pending_space = text.endswith(" ")
+        if self.pending_space:
+            text = text[:-1]
+        self.write(text)
+
+
+def _extract_xhtml_text(stream, output):
+    """Emit mixed content in reading order, excluding entire skipped subtrees."""
     skip_depth = 0
 
-    # Stream parse to avoid huge DOM build
-    for ev, elem in eT.iterparse(io.BytesIO(xhtml_bytes), events=("start", "end")):
-        name = _local_name(elem.tag).lower()
+    def start(tag, attrs):
+        nonlocal skip_depth
+        if skip_depth:
+            skip_depth += 1
+            return
+        name = tag.rsplit("}", 1)[-1].lower()
+        if name in _SKIP_ELEMENTS:
+            skip_depth = 1
+        elif name in _BLOCK_ELEMENTS:
+            output.paragraph_break()
+        elif name == "br":
+            output.flush_space()
+            output.newlines(1)
 
-        if ev == "start":
-            if name in _SKIP_ELEMENTS:
-                skip_depth += 1
-                # empty element: immediately pop
-                if elem.text is None and len(elem) == 0 and elem.tail is None:
-                    skip_depth -= 1
-                continue
+    def end(tag):
+        nonlocal skip_depth
+        if skip_depth:
+            skip_depth -= 1
+        elif tag.rsplit("}", 1)[-1].lower() in _BLOCK_ELEMENTS:
+            output.paragraph_break()
 
-            if skip_depth > 0:
-                continue
+    def text(value):
+        if not skip_depth:
+            output.text(value)
 
-            if name in _BLOCK_ELEMENTS:
-                _ensure_paragraph_break(sb)
+    read_xml(stream, start, end, text, chunks=xhtml_chunks(stream))
 
-            if name == "br":
-                sb.append("\n")
-
-        else:  # end
-            if skip_depth > 0:
-                if name in _SKIP_ELEMENTS:
-                    skip_depth -= 1
-                elem.clear()
-                continue
-
-            # Text content
-            if elem.text:
-                _append_normalized_text(sb, elem.text)
-
-            # End element block break
-            if name in _BLOCK_ELEMENTS:
-                _ensure_paragraph_break(sb)
-
-            # Tail text
-            if elem.tail:
-                _append_normalized_text(sb, elem.tail)
-
-            elem.clear()
-
-    text = "".join(sb)
-    # C# post-fixes
-    text = text.replace("\u00AD", "")  # soft hyphen
-    text = text.replace("\u00A0", " ")  # nbsp
-    return text
-
-
-def _append_normalized_text(sb: List[str], t: str) -> None:
-    """
-    Mirrors C# AppendNormalizedText(StringBuilder, string):
-    - preserve internal spaces
-    - avoid runaway whitespace
-    """
-    for c in t:
-        if c.isspace():
-            if not sb:
-                continue
-            last = sb[-1]
-            if last and last[-1] in (" ", "\n", "\r", "\t"):
-                continue
-            sb.append(" ")
-        else:
-            sb.append(c)
-
-
-def _ensure_paragraph_break(sb: List[str]) -> None:
-    """
-    Mirrors C# EnsureParagraphBreak:
-    - trim trailing spaces/tabs
-    - ensure blank-line separation
-    """
-    _trim_trailing_spaces(sb)
-    if not sb:
-        return
-
-    # if already blank line at end, keep
-    if _ends_with_blank_line(sb):
-        return
-
-    # ensure ends with '\n'
-    if not _ends_with_newline_chunks(sb):
-        sb.append("\n")
-
-    # blank line separation
-    sb.append("\n")
-
-
-def _trim_trailing_spaces(sb: List[str]) -> None:
-    while sb:
-        chunk = sb[-1]
-        if not chunk:
-            sb.pop()
-            continue
-        # trim only at end of the last chunk
-        i = len(chunk)
-        while i > 0 and chunk[i - 1] in (" ", "\t"):
-            i -= 1
-        if i == len(chunk):
-            break
-        if i == 0:
-            sb.pop()
-        else:
-            sb[-1] = chunk[:i]
-            break
-
-
-def _ends_with_newline_chunks(chunks: List[str]) -> bool:
-    if not chunks:
-        return True
-    last = chunks[-1]
-    if not last:
-        return True
-    return last.endswith("\n") or last.endswith("\r")
-
-
-def _ends_with_blank_line(chunks: List[str]) -> bool:
-    """
-    True if the buffer ends with '\n\n'.
-    """
-    if not chunks:
-        return True
-    tail = "".join(chunks[-3:])  # small window
-    return tail.endswith("\n\n")
-
-
-# =============================================================================
-# Sanitizers: make XML parser tolerant like C# XmlReader(DtdProcessing.Ignore)
-# =============================================================================
 
 def _sanitize_xml_like_bytes(b: bytes) -> bytes:
     """
@@ -395,37 +327,6 @@ def _sanitize_xml_like_bytes(b: bytes) -> bytes:
     """
     s = b.decode("utf-8", errors="replace")
     s = _DOCTYPE_RE.sub("", s)
-    return s.encode("utf-8")
-
-
-def _sanitize_xhtml_bytes(b: bytes) -> bytes:
-    """
-    Sanitize XHTML for ElementTree parsing.
-
-    - Strip DOCTYPE declarations.
-    - Convert HTML named entities into XML-safe numeric character references.
-    - Preserve unknown entities as literal text by escaping their ampersands.
-    - Leave existing numeric character references unchanged.
-    """
-    s = b.decode("utf-8", errors="replace")
-
-    # Strip DOCTYPE (XmlReader ignores it)
-    s = _DOCTYPE_RE.sub("", s)
-
-    # Convert HTML named entities into XML-safe numeric character references.
-    # Escape unknown entities as literal text to prevent XML parsing errors.
-    # Numeric entities are left unchanged.
-    def repl(m: re.Match[str]) -> str:
-        ent = m.group(0)
-        decoded = html.unescape(ent)
-
-        if decoded == ent:
-            return "&amp;" + ent[1:]
-
-        return "".join(f"&#{ord(c)};" for c in decoded)
-
-    s = _ENTITY_RE.sub(repl, s)
-
     return s.encode("utf-8")
 
 
@@ -462,24 +363,3 @@ def _local_name(tag: str) -> str:
     if tag.startswith("{"):
         return tag.split("}", 1)[1]
     return tag
-
-
-# =============================================================================
-# Post-processing
-# =============================================================================
-
-def _normalize_excess_blank_lines(s: str) -> str:
-    """
-    Keep at most 2 consecutive newlines (same as C# NormalizeExcessBlankLines).
-    """
-    out: List[str] = []
-    nl = 0
-    for c in s:
-        if c == "\n":
-            nl += 1
-            if nl <= 2:
-                out.append(c)
-        else:
-            nl = 0
-            out.append(c)
-    return "".join(out)

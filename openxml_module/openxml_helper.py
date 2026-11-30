@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from zipfile import ZipFile
 
 import re
-import xml.etree.ElementTree as eT
+from ._xml_stream import TextOutput, read_xml
 
 
 # =============================================================================
@@ -115,31 +115,24 @@ def extract_docx_all_text(
             seen.add(k)
             uniq_parts.append(n)
 
-        out: List[str] = []
-
+        output = TextOutput(normalize_newlines)
         for part_name in uniq_parts:
             try:
-                xml_bytes = zf.read(part_name)
+                entry = zf.open(part_name)
             except KeyError:
                 continue
 
-            if include_part_headings:
-                if out and not _ends_with_newline_chunks(out):
-                    out.append("\n")
-                out.append(f"=== {part_name} ===\n")
+            with entry:
+                if include_part_headings:
+                    output.write(f"=== {part_name} ===\n")
+                if ctx is not None:
+                    ctx.reset_counters_for_part()
+                _extract_wordprocessingml_text(entry, ctx, output)
 
-            if ctx is not None:
-                ctx.reset_counters_for_part()
+            if output.last and output.last not in "\r\n":
+                output.write("\n")
 
-            out.append(_extract_wordprocessingml_text(xml_bytes, ctx))
-
-            if not _ends_with_newline_chunks(out):
-                out.append("\n")
-
-        result = "".join(out)
-        if normalize_newlines:
-            result = result.replace("\r\n", "\n").replace("\r", "\n")
-        return result
+        return output.getvalue()
 
 
 # =============================================================================
@@ -147,205 +140,102 @@ def extract_docx_all_text(
 # =============================================================================
 
 _W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-_W_TAG = f"{{{_W_NS}}}"
+_W_TAG = f"{_W_NS}}}"
 
 
-def _extract_wordprocessingml_text(xml_bytes: bytes, ctx: Optional["NumberingContext"]) -> str:
-    """
-    Mirrors the C# XmlReader state machine closely.
+def _extract_wordprocessingml_text(stream, ctx, output):
+    """Stream WordprocessingML text, applying numbering once per paragraph."""
+    tables = _TableText(output)
+    paragraph = None
+    in_text = False
+    skip_note = False
 
-    - Table rows are flattened into tab-separated lines.
-    - Paragraph ends always emit '\n' (unless skipping separator footnotes/endnotes).
-    - Prefix emitted once per paragraph, lazily on first content (t/tab/br/cr).
-    """
-    sb: List[str] = []
-
-    in_table = False
-    in_row = False
-    in_cell = False
-    current_row_cells: Optional[List[str]] = None
-    current_cell: Optional[List[str]] = None  # list[str] buffer for the cell
-
-    in_paragraph = False
-    para_prefix_emitted = False
-    para_num_id: Optional[int] = None
-    para_ilvl: Optional[int] = None
-    para_style_id: Optional[str] = None
-
-    in_footnote = False
-    in_endnote = False
-    skip_this_note = False
-
-    def current_target() -> List[str]:
-        return current_cell if (in_cell and current_cell is not None) else sb
-
-    def emit_prefix_if_needed() -> None:
-        nonlocal para_prefix_emitted
-        if not in_paragraph or para_prefix_emitted:
+    def emit(value):
+        if skip_note:
             return
-        if ctx is None:
+        if paragraph is not None and ctx is not None and not paragraph[3] and (
+            paragraph[0] is not None or paragraph[2] is not None
+        ):
+            num_id, level = ctx.resolve_num(*paragraph[:3])
+            if num_id is not None and level is not None:
+                prefix = ctx.next_prefix(num_id, level)
+                if prefix:
+                    tables.write(prefix)
+                    paragraph[3] = True
+        tables.write(value)
+
+    def start(tag, attrs):
+        nonlocal paragraph, in_text, skip_note
+        if not tag.startswith(_W_TAG):
             return
-
-        num_id, ilvl = ctx.resolve_num(para_num_id, para_ilvl, para_style_id)
-        if num_id is None or ilvl is None:
+        name = tag[len(_W_TAG):]
+        if name in ("footnote", "endnote"):
+            note_type = _w_attr(attrs, "type") or ""
+            note_id = _as_int(_w_attr(attrs, "id"))
+            skip_note = note_type.lower() in ("separator", "continuationseparator") or (
+                note_id is not None and note_id <= 0
+            )
+        elif skip_note:
             return
+        elif name == "p":
+            paragraph = [None, None, None, False]
+        elif name == "t":
+            in_text = True
+        elif name == "tab":
+            emit("\t")
+        elif name in ("br", "cr"):
+            emit("\n")
+        elif name == "tbl":
+            tables.start_table()
+        elif name == "tr":
+            tables.start_row()
+        elif name == "tc":
+            tables.start_cell()
+        elif paragraph is not None:
+            if name == "pStyle":
+                paragraph[2] = _w_attr(attrs, "val") or paragraph[2]
+            elif name in ("numId", "ilvl"):
+                value = _as_int(_w_attr(attrs, "val"))
+                if value is not None:
+                    paragraph[0 if name == "numId" else 1] = value
 
-        prefix = ctx.next_prefix(num_id, ilvl)
-        if not prefix:
+    def end(tag):
+        nonlocal paragraph, in_text, skip_note
+        if not tag.startswith(_W_TAG):
             return
+        name = tag[len(_W_TAG):]
+        if name in ("footnote", "endnote"):
+            skip_note = False
+        elif skip_note:
+            return
+        elif name == "t":
+            in_text = False
+        elif name == "p":
+            tables.write("\n")
+            paragraph = None
+        elif name == "tc":
+            tables.end_cell()
+        elif name == "tr":
+            tables.end_row()
+        elif name == "tbl":
+            tables.end_table()
 
-        current_target().append(prefix)
-        para_prefix_emitted = True
+    def text(value):
+        if in_text:
+            emit(value)
 
-    def should_skip_note_element(element: eT.Element) -> bool:
-        # matches C# ShouldSkipNoteElement(XmlReader)
-        type_ = _w_attr(element, "type")
-        if type_ and type_.lower() in ("separator", "continuationseparator"):
-            return True
-
-        id_str = _w_attr(element, "id")
-        if id_str is not None:
-            try:
-                return int(id_str) <= 0
-            except ValueError:
-                pass
-
-        return False
-
-    # iterparse stream
-    events = ("start", "end")
-    for ev, elem in eT.iterparse(_bytes_io(xml_bytes), events=events):
-        if not elem.tag.startswith(_W_TAG):
-            continue
-
-        name = elem.tag[len(_W_TAG):]
-
-        if ev == "start":
-            if name == "footnote":
-                in_footnote = True
-                skip_this_note = should_skip_note_element(elem)
-
-            elif name == "endnote":
-                in_endnote = True
-                skip_this_note = should_skip_note_element(elem)
-
-            elif name == "tbl":
-                in_table = True
-
-            elif name == "tr":
-                if in_table:
-                    in_row = True
-                    current_row_cells = []
-
-            elif name == "tc":
-                if in_row:
-                    in_cell = True
-                    current_cell = []
-
-            elif name == "p":
-                in_paragraph = True
-                para_prefix_emitted = False
-                para_num_id = None
-                para_ilvl = None
-                para_style_id = None
-
-            elif name == "pStyle":
-                if in_paragraph:
-                    v = _w_attr(elem, "val")
-                    if v:
-                        para_style_id = v
-
-            elif name == "numId":
-                if in_paragraph:
-                    v = _w_attr(elem, "val")
-                    if v is not None:
-                        try:
-                            para_num_id = int(v)
-                        except ValueError:
-                            pass
-
-            elif name == "ilvl":
-                if in_paragraph:
-                    v = _w_attr(elem, "val")
-                    if v is not None:
-                        try:
-                            para_ilvl = int(v)
-                        except ValueError:
-                            pass
-
-            elif name == "t":
-                # in C#, ReadElementContentAsString happens at start; we mimic at end
-                pass
-
-            elif name == "tab":
-                if skip_this_note and (in_footnote or in_endnote):
-                    continue
-                emit_prefix_if_needed()
-                current_target().append("\t")
-
-            elif name in ("br", "cr"):
-                if skip_this_note and (in_footnote or in_endnote):
-                    continue
-                emit_prefix_if_needed()
-                current_target().append("\n")
-
-        else:  # ev == "end"
-            if name == "t":
-                if skip_this_note and (in_footnote or in_endnote):
-                    elem.clear()
-                    continue
-                text = elem.text or ""
-                if text:
-                    emit_prefix_if_needed()
-                    current_target().append(text)
-
-            elif name == "p":
-                if not (skip_this_note and (in_footnote or in_endnote)):
-                    current_target().append("\n")
-                in_paragraph = False
-
-            elif name == "tc":
-                if in_cell and current_row_cells is not None and current_cell is not None:
-                    cell_text = "".join(current_cell)
-                    current_row_cells.append(_trim_trailing_newlines(cell_text))
-                    current_cell = None
-                    in_cell = False
-
-            elif name == "tr":
-                if in_row and current_row_cells is not None:
-                    sb.append("\t".join(current_row_cells))
-                    sb.append("\n")
-                    current_row_cells = None
-                    in_row = False
-
-            elif name == "tbl":
-                if in_table:
-                    if not _ends_with_newline_chunks(sb):
-                        sb.append("\n")
-                    in_table = False
-
-            elif name == "footnote":
-                in_footnote = False
-                skip_this_note = False
-
-            elif name == "endnote":
-                in_endnote = False
-                skip_this_note = False
-
-            elem.clear()
-
-    return "".join(sb)
+    read_xml(stream, start, end, text, buffer_text=True)
 
 
-def _w_attr(elem: eT.Element, local: str) -> Optional[str]:
-    # WordprocessingML attributes are in the same w namespace in the C# code.
-    return elem.get(f"{{{_W_NS}}}{local}") or elem.get(f"w:{local}") or elem.get(local)
+def _w_attr(attrs, local):
+    return attrs.get(_W_TAG + local) or attrs.get(local)
 
 
-def _bytes_io(b: bytes):
-    # tiny helper to keep imports minimal
-    import io
-    return io.BytesIO(b)
+def _as_int(value):
+    try:
+        return int(value) if value is not None else None
+    except ValueError:
+        return None
 
 
 # =============================================================================
@@ -354,177 +244,151 @@ def _bytes_io(b: bytes):
 
 _TEXT_NS = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
 _TABLE_NS = "urn:oasis:names:tc:opendocument:xmlns:table:1.0"
-_TEXT_TAG = f"{{{_TEXT_NS}}}"
-_TABLE_TAG = f"{{{_TABLE_NS}}}"
+_TEXT_TAG = f"{_TEXT_NS}}}"
+_TABLE_TAG = f"{_TABLE_NS}}}"
 
 
 def extract_odt_all_text(odt_path: str, *, normalize_newlines: bool = True) -> str:
+    """Extract ODT paragraphs, lists and table text in document order."""
+    output = TextOutput(normalize_newlines)
     with ZipFile(odt_path, "r") as zf:
         try:
-            xml_bytes = zf.read("content.xml")
-        except KeyError as e:
-            raise ValueError("content.xml not found. Not a valid .odt?") from e
+            entry = zf.open("content.xml")
+        except KeyError as error:
+            raise ValueError("content.xml not found. Not a valid .odt?") from error
 
-    text = _extract_odf_content_xml(xml_bytes)
-
-    if normalize_newlines:
-        text = text.replace("\r\n", "\n").replace("\r", "\n")
-
-    return text
+        with entry:
+            _extract_odf_content_xml(entry, output)
+    return output.getvalue()
 
 
-def _extract_odf_content_xml(xml_bytes: bytes) -> str:
-    sb: List[str] = []
-
+def _extract_odf_content_xml(stream, output):
+    tables = _TableText(output)
     list_level = 0
+    paragraph_depth = 0
 
-    in_table = False
-    in_row = False
-    in_cell = False
-    row_cells: Optional[List[str]] = None
-    cell_buf: Optional[List[str]] = None
+    def start(tag, attrs):
+        nonlocal list_level, paragraph_depth
+        if tag.startswith(_TEXT_TAG):
+            name = tag[len(_TEXT_TAG):]
+            if name == "list":
+                list_level += 1
+            elif name in ("p", "h"):
+                paragraph_depth += 1
+                if list_level:
+                    tables.write("  " * (list_level - 1) + "- ")
+            elif name == "tab":
+                tables.write("\t")
+            elif name == "line-break":
+                tables.write("\n")
+            elif name == "s":
+                count = _as_int(attrs.get(_TEXT_TAG + "c") or attrs.get("c"))
+                tables.write(" " * max(1, count or 1))
+        elif tag.startswith(_TABLE_TAG):
+            name = tag[len(_TABLE_TAG):]
+            if name == "table":
+                tables.start_table()
+            elif name == "table-row":
+                tables.start_row()
+            elif name == "table-cell":
+                tables.start_cell()
 
-    in_paragraph = False
-    prefix_emitted = False
+    def end(tag):
+        nonlocal list_level, paragraph_depth
+        if tag.startswith(_TEXT_TAG):
+            name = tag[len(_TEXT_TAG):]
+            if name == "list":
+                list_level -= 1
+            elif name in ("p", "h"):
+                tables.write("\n")
+                paragraph_depth -= 1
+        elif tag.startswith(_TABLE_TAG):
+            name = tag[len(_TABLE_TAG):]
+            if name == "table-cell":
+                tables.end_cell()
+            elif name == "table-row":
+                tables.end_row()
+            elif name == "table":
+                tables.end_table()
 
-    def target() -> List[str]:
-        return cell_buf if (in_cell and cell_buf is not None) else sb
+    def text(value):
+        # Table structure can be pretty-printed between cells and paragraphs.
+        # Only paragraph content belongs in a recognized table's output rows.
+        if paragraph_depth or not tables.frames:
+            tables.write(value)
 
-    def emit_list_prefix_if_needed() -> None:
-        nonlocal prefix_emitted
-        if not in_paragraph or prefix_emitted:
-            return
-        if list_level > 0:
-            target().append(" " * ((list_level - 1) * 2))
-            target().append("- ")
-        prefix_emitted = True
-
-    def append_text(s: str) -> None:
-        if not s:
-            return
-        emit_list_prefix_if_needed()
-        target().append(s)
-
-    for ev, elem in eT.iterparse(_bytes_io(xml_bytes), events=("start", "end")):
-        tag = elem.tag
-
-        if ev == "start":
-            # text namespace
-            if tag.startswith(_TEXT_TAG):
-                name = tag[len(_TEXT_TAG):]
-
-                if name == "list":
-                    list_level += 1
-
-                elif name in ("p", "h"):
-                    in_paragraph = True
-                    prefix_emitted = False
-                    emit_list_prefix_if_needed()
-
-                elif name == "tab":
-                    emit_list_prefix_if_needed()
-                    target().append("\t")
-
-                elif name == "line-break":
-                    emit_list_prefix_if_needed()
-                    target().append("\n")
-
-                elif name == "s":
-                    emit_list_prefix_if_needed()
-                    c_attr = elem.get(f"{{{_TEXT_NS}}}c") or elem.get("text:c") or elem.get("c")
-                    count = 1
-                    if c_attr:
-                        try:
-                            n = int(c_attr)
-                            if n > 0:
-                                count = n
-                        except ValueError:
-                            pass
-                    target().append(" " * count)
-
-            # table namespace
-            if tag.startswith(_TABLE_TAG):
-                name = tag[len(_TABLE_TAG):]
-
-                if name == "table":
-                    in_table = True
-
-                elif name == "table-row":
-                    if in_table:
-                        in_row = True
-                        row_cells = []
-
-                elif name == "table-cell":
-                    if in_row:
-                        in_cell = True
-                        cell_buf = []
-
-        else:  # end
-            # text nodes: in ElementTree, they appear as .text/.tail
-            if elem.text:
-                append_text(elem.text)
-
-            if tag.startswith(_TEXT_TAG):
-                name = tag[len(_TEXT_TAG):]
-
-                if name == "list":
-                    if list_level > 0:
-                        list_level -= 1
-
-                elif name in ("p", "h"):
-                    target().append("\n")
-                    in_paragraph = False
-
-            if tag.startswith(_TABLE_TAG):
-                name = tag[len(_TABLE_TAG):]
-
-                if name == "table-cell":
-                    if in_cell and row_cells is not None and cell_buf is not None:
-                        cell_text = "".join(cell_buf)
-                        row_cells.append(_trim_trailing_newlines(cell_text))
-                        cell_buf = None
-                        in_cell = False
-
-                elif name == "table-row":
-                    if in_row and row_cells is not None:
-                        sb.append("\t".join(row_cells))
-                        sb.append("\n")
-                        row_cells = None
-                        in_row = False
-
-                elif name == "table":
-                    if in_table:
-                        if not _ends_with_newline_chunks(sb):
-                            sb.append("\n")
-                        in_table = False
-
-            # tail text
-            if elem.tail:
-                append_text(elem.tail)
-
-            elem.clear()
-
-    return "".join(sb)
+    read_xml(stream, start, end, text)
 
 
-# =============================================================================
-# Shared small helpers (C#-equivalent)
-# =============================================================================
+class _TableText:
+    """Flatten rows directly into the output, deferring cell-ending newlines."""
 
-def _ends_with_newline_chunks(chunks: List[str]) -> bool:
-    if not chunks:
-        return True
-    last = chunks[-1]
-    if not last:
-        return True
-    return last.endswith("\n") or last.endswith("\r")
+    def __init__(self, output):
+        self.output = output
+        self.frames = []
+
+    def write(self, value):
+        if self.frames:
+            self._write_at(len(self.frames) - 1, value)
+        else:
+            self.output.write(value)
+
+    def _write_at(self, index, value):
+        # Only active cells strip trailing line breaks. Route nested rows
+        # through their enclosing cells so their content stays in order.
+        while index >= 0:
+            frame = self.frames[index]
+            index -= 1
+            if not frame.in_cell:
+                continue
+            content = value.rstrip("\r\n")
+            tail = value[len(content):]
+            if content:
+                for pending in frame.pending:
+                    self._write_at(index, pending)
+                frame.pending.clear()
+            if tail:
+                frame.pending.append(tail)
+            value = content
+            if not value:
+                return
+        self.output.write(value)
+
+    def start_table(self):
+        self.frames.append(_TableFrame())
+
+    def start_row(self):
+        if self.frames:
+            self.frames[-1].cell_count = 0
+
+    def start_cell(self):
+        if self.frames:
+            frame = self.frames[-1]
+            if frame.cell_count:
+                self.write("\t")
+            frame.cell_count += 1
+            frame.in_cell = True
+
+    def end_cell(self):
+        if self.frames:
+            frame = self.frames[-1]
+            frame.pending.clear()
+            frame.in_cell = False
+
+    def end_row(self):
+        if self.frames:
+            self.write("\n")
+
+    def end_table(self):
+        if self.frames:
+            self.frames.pop()
 
 
-def _trim_trailing_newlines(s: str) -> str:
-    i = len(s)
-    while i > 0 and s[i - 1] in ("\n", "\r"):
-        i -= 1
-    return s if i == len(s) else s[:i]
+@dataclass
+class _TableFrame:
+    cell_count: int = 0
+    in_cell: bool = False
+    pending: List[str] = field(default_factory=list)
 
 
 # =============================================================================
@@ -659,7 +523,7 @@ class NumberingContext:
 
     def _load_numbering(self, zf: ZipFile) -> None:
         try:
-            xml_bytes = zf.read("word/numbering.xml")
+            entry = zf.open("word/numbering.xml")
         except KeyError:
             return
 
@@ -667,80 +531,80 @@ class NumberingContext:
         current_lvl: Optional[int] = None
         current_num_id: Optional[int] = None
 
-        for ev, elem in eT.iterparse(_bytes_io(xml_bytes), events=("start", "end")):
-            tag = elem.tag
-            if not isinstance(tag, str) or not tag.startswith(_W_TAG):
-                if ev == "end":
-                    elem.clear()
-                continue
-
+        def start(tag, attrs):
+            nonlocal current_abs, current_lvl, current_num_id
+            if not tag.startswith(_W_TAG):
+                return
             name = tag[len(_W_TAG):]
-
-            if ev == "start":
-                if name == "num":
-                    s = _w_attr(elem, "numId")
-                    try:
-                        current_num_id = int(s) if s is not None else None
-                    except ValueError:
-                        current_num_id = None
-
-                elif name == "abstractNumId" and current_num_id is not None:
-                    v = _w_attr(elem, "val")
-                    try:
-                        abs_id = int(v) if v is not None else None
-                    except ValueError:
-                        abs_id = None
-                    if abs_id is not None:
-                        self._num_to_abstract[current_num_id] = abs_id
-
-                elif name == "abstractNum":
-                    s = _w_attr(elem, "abstractNumId")
-                    try:
-                        abs_id = int(s) if s is not None else None
-                    except ValueError:
-                        abs_id = None
-                    if abs_id is not None:
-                        current_abs = abs_id
-                        self._abstract_levels.setdefault(abs_id, {})
-
-                elif name == "lvl" and current_abs is not None:
-                    s = _w_attr(elem, "ilvl")
-                    try:
-                        ilvl = int(s) if s is not None else None
-                    except ValueError:
-                        ilvl = None
-                    if ilvl is not None:
-                        current_lvl = ilvl
-                        self._abstract_levels[current_abs].setdefault(ilvl, _LevelDef())
-
-                elif name == "numFmt":
-                    if current_abs is not None and current_lvl is not None:
-                        v = _w_attr(elem, "val") or ""
-                        self._abstract_levels[current_abs][current_lvl].num_fmt = v
-
-                elif name == "lvlText":
-                    if current_abs is not None and current_lvl is not None:
-                        v = _w_attr(elem, "val") or ""
-                        self._abstract_levels[current_abs][current_lvl].lvl_text = v
-
-                elif name == "rFonts":
-                    if current_abs is not None and current_lvl is not None:
-                        ascii_font = _w_attr(elem, "ascii")
-                        hansi_font = _w_attr(elem, "hAnsi")
-                        hint = ascii_font or hansi_font
-                        if hint:
-                            self._abstract_levels[current_abs][current_lvl].font_hint = hint
-
-            else:  # end
-                if name == "num":
+            if name == "num":
+                s = _w_attr(attrs, "numId")
+                try:
+                    current_num_id = int(s) if s is not None else None
+                except ValueError:
                     current_num_id = None
-                elif name == "abstractNum":
-                    current_abs = None
-                    current_lvl = None
-                elif name == "lvl":
-                    current_lvl = None
 
-                elem.clear()
+            elif name == "abstractNumId" and current_num_id is not None:
+                v = _w_attr(attrs, "val")
+                try:
+                    abs_id = int(v) if v is not None else None
+                except ValueError:
+                    abs_id = None
+                if abs_id is not None:
+                    self._num_to_abstract[current_num_id] = abs_id
+
+            elif name == "abstractNum":
+                s = _w_attr(attrs, "abstractNumId")
+                try:
+                    abs_id = int(s) if s is not None else None
+                except ValueError:
+                    abs_id = None
+                if abs_id is not None:
+                    current_abs = abs_id
+                    self._abstract_levels.setdefault(abs_id, {})
+
+            elif name == "lvl" and current_abs is not None:
+                s = _w_attr(attrs, "ilvl")
+                try:
+                    ilvl = int(s) if s is not None else None
+                except ValueError:
+                    ilvl = None
+                if ilvl is not None:
+                    current_lvl = ilvl
+                    self._abstract_levels[current_abs].setdefault(ilvl, _LevelDef())
+
+            elif name == "numFmt":
+                if current_abs is not None and current_lvl is not None:
+                    v = _w_attr(attrs, "val") or ""
+                    self._abstract_levels[current_abs][current_lvl].num_fmt = v
+
+            elif name == "lvlText":
+                if current_abs is not None and current_lvl is not None:
+                    v = _w_attr(attrs, "val") or ""
+                    self._abstract_levels[current_abs][current_lvl].lvl_text = v
+
+            elif name == "rFonts":
+                if current_abs is not None and current_lvl is not None:
+                    ascii_font = _w_attr(attrs, "ascii")
+                    hansi_font = _w_attr(attrs, "hAnsi")
+                    hint = ascii_font or hansi_font
+                    if hint:
+                        self._abstract_levels[current_abs][current_lvl].font_hint = hint
+
+        def end(tag):
+            nonlocal current_abs, current_lvl, current_num_id
+            if not tag.startswith(_W_TAG):
+                return
+            name = tag[len(_W_TAG):]
+            if name == "num":
+                current_num_id = None
+            elif name == "abstractNum":
+                current_abs = None
+                current_lvl = None
+            elif name == "lvl":
+                current_lvl = None
+
+        with entry:
+            read_xml(entry, start, end)
 
     # -------------------------------------------------------------------------
     # load styles.xml
@@ -748,7 +612,7 @@ class NumberingContext:
 
     def _load_styles(self, zf: ZipFile) -> None:
         try:
-            xml_bytes = zf.read("word/styles.xml")
+            entry = zf.open("word/styles.xml")
         except KeyError:
             return
 
@@ -756,51 +620,51 @@ class NumberingContext:
         style_num_id: Optional[int] = None
         style_ilvl: Optional[int] = None
 
-        for ev, elem in eT.iterparse(_bytes_io(xml_bytes), events=("start", "end")):
-            tag = elem.tag
-            if not isinstance(tag, str) or not tag.startswith(_W_TAG):
-                if ev == "end":
-                    elem.clear()
-                continue
-
+        def start(tag, attrs):
+            nonlocal current_style_id, style_num_id, style_ilvl
+            if not tag.startswith(_W_TAG):
+                return
             name = tag[len(_W_TAG):]
+            if name == "style":
+                current_style_id = _w_attr(attrs, "styleId")
+                style_num_id = None
+                style_ilvl = None
 
-            if ev == "start":
-                if name == "style":
-                    current_style_id = _w_attr(elem, "styleId")
-                    style_num_id = None
-                    style_ilvl = None
+            elif name == "numId" and current_style_id is not None:
+                v = _w_attr(attrs, "val")
+                if v is not None:
+                    try:
+                        style_num_id = int(v)
+                    except ValueError:
+                        pass
 
-                elif name == "numId" and current_style_id is not None:
-                    v = _w_attr(elem, "val")
-                    if v is not None:
-                        try:
-                            style_num_id = int(v)
-                        except ValueError:
-                            pass
+            elif name == "ilvl" and current_style_id is not None:
+                v = _w_attr(attrs, "val")
+                if v is not None:
+                    try:
+                        style_ilvl = int(v)
+                    except ValueError:
+                        pass
 
-                elif name == "ilvl" and current_style_id is not None:
-                    v = _w_attr(elem, "val")
-                    if v is not None:
-                        try:
-                            style_ilvl = int(v)
-                        except ValueError:
-                            pass
+        def end(tag):
+            nonlocal current_style_id, style_num_id, style_ilvl
+            if not tag.startswith(_W_TAG):
+                return
+            name = tag[len(_W_TAG):]
+            if name == "style":
+                if (
+                        current_style_id
+                        and style_num_id is not None
+                        and style_ilvl is not None
+                ):
+                    self._style_num[current_style_id] = (style_num_id, style_ilvl)
 
-            else:  # end
-                if name == "style":
-                    if (
-                            current_style_id
-                            and style_num_id is not None
-                            and style_ilvl is not None
-                    ):
-                        self._style_num[current_style_id] = (style_num_id, style_ilvl)
+                current_style_id = None
+                style_num_id = None
+                style_ilvl = None
 
-                    current_style_id = None
-                    style_num_id = None
-                    style_ilvl = None
-
-                elem.clear()
+        with entry:
+            read_xml(entry, start, end)
 
     # -------------------------------------------------------------------------
     # helpers
