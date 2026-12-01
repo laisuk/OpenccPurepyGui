@@ -18,6 +18,7 @@ the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
 - Preserved EPUB and ODT mixed-content reading order and inline whitespace.
 - Kept EPUB text after skipped elements and preserved unknown entities literally.
+- Fixed handling of invalid GB18030 four-byte sequences.
 
 ---
 

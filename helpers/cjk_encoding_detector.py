@@ -187,25 +187,48 @@ class _CodingStateMachine:
 
 
 def _feed_prober(data, count, machine, distribution):
+    four_byte_signatures = 0
     for i in range(count):
         state = machine.next_state(data[i])
-        if state == STATE_ITS_ME: break
-        if state != STATE_START: continue
-        if machine.current_char_len == 2 and i > 0:
+        if state == STATE_ERROR:
+            return None
+        # Only GB18030 reaches STATE_ITS_ME, after a four-byte sequence.
+        if state == STATE_ITS_ME:
+            pointer = (
+                    (data[i - 3] - 0x81) * 12_600
+                    + (data[i - 2] - 0x30) * 1_260
+                    + (data[i - 1] - 0x81) * 10
+                    + (data[i] - 0x30)
+            )
+            # The byte pattern also matches unassigned pointers.
+            if 39_419 < pointer < 189_000 or pointer > 1_237_575:
+                return None
+            four_byte_signatures += 1
+            machine.current_state = STATE_START
+            machine.current_char_len = 0
+            continue
+        if state == STATE_START and machine.current_char_len == 2 and i > 0:
             distribution.handle_one_char(data[i - 1], data[i])
+
+    if count == len(data) and machine.current_state != STATE_START:
+        return None
+    return four_byte_signatures
 
 
 def _probe_big5(data, count):
     m = _CodingStateMachine(BIG5_CLASS_TABLE, 5, BIG5_STATE_TABLE, BIG5_CHAR_LEN_TABLE)
     d = _DistributionAnalysis(BIG5_FREQUENT_BITS, 5376, 0.75, _get_big5_order)
-    _feed_prober(data, count, m, d)
+    if _feed_prober(data, count, m, d) is None:
+        return 0.01
     return d.get_confidence()
 
 
 def _probe_gb18030(data, count):
     m = _CodingStateMachine(GB18030_CLASS_TABLE, 7, GB18030_STATE_TABLE, GB18030_CHAR_LEN_TABLE)
     d = _DistributionAnalysis(GB2312_FREQUENT_BITS, 3760, 0.90, _get_gb2312_order)
-    _feed_prober(data, count, m, d)
+    # Four-byte signatures do not change the existing distribution score.
+    if _feed_prober(data, count, m, d) is None:
+        return 0.01
     return d.get_confidence()
 
 
@@ -248,6 +271,8 @@ def _probe_shift_jis(data, count):
     context = _JapaneseContextAnalysis()
     for i in range(count):
         state = machine.next_state(data[i])
+        if state == STATE_ERROR:
+            return 0.01
         if state == STATE_ITS_ME:
             break
         if state != STATE_START:
@@ -260,6 +285,8 @@ def _probe_shift_jis(data, count):
             distribution.handle_one_char(first, second)
         else:
             context.handle_non_hiragana()
+    if count == len(data) and machine.current_state not in (STATE_START, STATE_ITS_ME):
+        return 0.01
     return max(context.get_confidence(), distribution.get_confidence())
 
 
