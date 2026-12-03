@@ -4,7 +4,7 @@ Pure-Python CJK/Unicode encoding detector.
 Port of CjkEncodingDetector.cs.
 
 Detection order:
-BOM -> ASCII -> strict UTF-8 -> BOM-less UTF-16 heuristic ->
+BOM -> BOM-less UTF-16 heuristic -> ASCII/strict UTF-8 ->
 Big5/GB18030/Shift-JIS statistical fallback -> Unknown.
 
 GB2312 and GBK are reported as GB18030.
@@ -14,6 +14,7 @@ Mozilla Universal Charset Detector. Preserve the corresponding upstream
 licensing notices when redistributing this port.
 """
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Optional
 
 MAX_HEURISTIC_SAMPLE_SIZE = 128 * 1024
@@ -39,25 +40,36 @@ def detect_cjk_encoding(data) -> DetectionResult:
     if not data:
         return _unknown()
 
-    if _starts_with(data, 0xEF, 0xBB, 0xBF):
-        return DetectionResult("utf-8-sig", "UTF-8 BOM", 3, 1.0)
-    if _starts_with(data, 0xFF, 0xFE):
-        return DetectionResult("utf-16le", "UTF-16 LE BOM", 2, 1.0)
-    if _starts_with(data, 0xFE, 0xFF):
-        return DetectionResult("utf-16be", "UTF-16 BE BOM", 2, 1.0)
-
-    kind = _classify_utf8(data)
-    if kind is not None:
-        if kind == "ascii":
-            return DetectionResult("ascii", "ASCII", 0, 1.0)
-        return DetectionResult("utf-8", "UTF-8", 0, 1.0)
+    bom = detect_bom(data)
+    if bom is not None:
+        return bom
 
     if _looks_like_utf16(data, 1):
         return DetectionResult("utf-16le", "UTF-16 LE", 0, 0.90)
     if _looks_like_utf16(data, 0):
         return DetectionResult("utf-16be", "UTF-16 BE", 0, 0.90)
 
+    kind = _classify_utf8(data)
+    if kind == "ascii":
+        return DetectionResult("ascii", "ASCII", 0, 1.0)
+    if kind is not None:
+        return DetectionResult("utf-8", "UTF-8", 0, 1.0)
     return _detect_chinese_legacy(data)
+
+
+def detect_bom(data) -> Optional[DetectionResult]:
+    """Recognize Unicode BOMs without scanning the rest of the input."""
+    if _starts_with(data, 0xFF, 0xFE, 0x00, 0x00):
+        return DetectionResult("utf-32le", "UTF-32 LE BOM", 4, 1.0)
+    if _starts_with(data, 0x00, 0x00, 0xFE, 0xFF):
+        return DetectionResult("utf-32be", "UTF-32 BE BOM", 4, 1.0)
+    if _starts_with(data, 0xEF, 0xBB, 0xBF):
+        return DetectionResult("utf-8-sig", "UTF-8 BOM", 3, 1.0)
+    if _starts_with(data, 0xFF, 0xFE):
+        return DetectionResult("utf-16le", "UTF-16 LE BOM", 2, 1.0)
+    if _starts_with(data, 0xFE, 0xFF):
+        return DetectionResult("utf-16be", "UTF-16 BE BOM", 2, 1.0)
+    return None
 
 
 def _unknown():
@@ -263,14 +275,45 @@ class _JapaneseContextAnalysis:
         return (self.total_relations - self.relation_samples[0]) / self.total_relations
 
 
+_CP932_EXTENSION_LEAD = tuple(
+    value in (0x87, 0xED, 0xEE) or 0xF0 <= value <= 0xFC for value in range(256)
+)
+
+
+@lru_cache(maxsize=_CP932_EXTENSION_LEAD.count(True) * 256)
+def _is_assigned_cp932_extension(lead, trail):
+    if not 0x40 <= trail <= 0xFC or trail == 0x7F:
+        return False
+    try:
+        return len(bytes((lead, trail)).decode("cp932", errors="strict")) == 1
+    except UnicodeDecodeError:
+        return False
+
+
 def _probe_shift_jis(data, count):
     machine = _CodingStateMachine(
         SHIFT_JIS_CLASS_TABLE, 6, SHIFT_JIS_STATE_TABLE, SHIFT_JIS_CHAR_LEN_TABLE
     )
     distribution = _DistributionAnalysis(JIS_FREQUENT_BITS, 4368, 3.0, _get_shift_jis_order)
     context = _JapaneseContextAnalysis()
-    for i in range(count):
-        state = machine.next_state(data[i])
+    sample_clipped = count < len(data)
+    positions = iter(range(count))
+    for i in positions:
+        value = data[i]
+        if _CP932_EXTENSION_LEAD[value] and machine.current_state == STATE_START:
+            if i + 1 == count:
+                if not sample_clipped:
+                    return 0.01
+                break
+            if not _is_assigned_cp932_extension(value, data[i + 1]):
+                return 0.01
+
+            # Extensions are outside the JIS model and interrupt hiragana context.
+            context.handle_non_hiragana()
+            next(positions)
+            continue
+
+        state = machine.next_state(value)
         if state == STATE_ERROR:
             return 0.01
         if state == STATE_ITS_ME:
@@ -285,7 +328,7 @@ def _probe_shift_jis(data, count):
             distribution.handle_one_char(first, second)
         else:
             context.handle_non_hiragana()
-    if count == len(data) and machine.current_state not in (STATE_START, STATE_ITS_ME):
+    if not sample_clipped and machine.current_state not in (STATE_START, STATE_ITS_ME):
         return 0.01
     return max(context.get_confidence(), distribution.get_confidence())
 
