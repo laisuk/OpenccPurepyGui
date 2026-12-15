@@ -3,7 +3,6 @@
 from pathlib import Path
 from typing import Dict, Optional
 
-
 _COMPAT_MAP: Optional[Dict[str, str]] = None
 _UNICODE_COMPAT_MAP: Optional[Dict[str, str]] = None
 

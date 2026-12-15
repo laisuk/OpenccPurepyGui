@@ -7,7 +7,17 @@ the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
 ---
 
-## \[1.4.1] - 2026-12-04
+## [1.4.2] - Unreleased
+
+### Changed
+
+- Update curated Unicode Compatibility mapping table.
+- Update dictionary data.
+- Add exact second-scalar prefix filter for S2T unions
+
+---
+
+## [1.4.1] - 2026-12-04
 
 ### Changed
 
@@ -22,7 +32,7 @@ the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
 ---
 
-## \[1.4.0] - 2026-11-20
+## [1.4.0] - 2026-11-20
 
 ### Added
 
@@ -106,7 +116,7 @@ the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
 ---
 
-## \[1.3.0] - 2026-10-05
+## [1.3.0] - 2026-10-05
 
 ### Added
 
@@ -142,7 +152,7 @@ the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
 ---
 
-## \[1.2.2] - 2026-05-14
+## [1.2.2] - 2026-05-14
 
 ### Changed
 
@@ -153,7 +163,7 @@ the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
 ---
 
-## \[1.2.0] - 2026-02-18
+## [1.2.0] - 2026-02-18
 
 ### Added
 
@@ -166,7 +176,7 @@ the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
 ---
 
-## \[1.1.0] - 2025-09-22
+## [1.1.0] - 2025-09-22
 
 ### Added
 
@@ -174,7 +184,7 @@ the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
 ---
 
-## \[1.0.0] – 2025-09-05
+## [1.0.0] – 2025-09-05
 
 ### Added
 

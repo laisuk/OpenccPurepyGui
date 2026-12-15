@@ -44,7 +44,7 @@ def main(args):
     # ------------------------------------------------------------------
 
     default_output = {
-        "json": "dictionary_maxlength.json"
+        "json": "dictionary_maxlength.json",
     }[args.format]
 
     output_file = args.output or default_output
@@ -75,7 +75,7 @@ def main(args):
 
     print(
         f"{BLUE}Dictionary saved in JSON format at: "
-        f"{output_file_path}{RESET}"
+        f"{output_file_path}{RESET}",
     )
 
     return 0

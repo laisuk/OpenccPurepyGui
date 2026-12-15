@@ -36,7 +36,8 @@ class DictionaryMaxlength:
 
     def __init__(self):
         """
-        Initialize all supported dictionary attributes to empty dicts with max_length = 0.
+        Initialize all supported dictionary attributes to empty dicts with max_length
+        = 0.
         """
         self.st_characters: Tuple[Dict[str, str], int] = ({}, 0)
         self.st_phrases: Tuple[Dict[str, str], int] = ({}, 0)
@@ -69,7 +70,7 @@ class DictionaryMaxlength:
     def __repr__(self) -> str:
         count = sum(
             bool(getattr(self, field)[0])
-            for field in self.DICT_FIELDS
+                for field in self.DICT_FIELDS
         )
         return "<DictionaryMaxlength with {} loaded dicts>".format(count)
 
@@ -91,7 +92,7 @@ class DictionaryMaxlength:
             raise RuntimeError(
                 "Cannot modify the shared DictionaryMaxlength provider. "
                 "Use DictionaryMaxlength.from_json() or from_dicts() to create "
-                "a private dictionary instance before applying custom dictionaries."
+                "a private dictionary instance before applying custom dictionaries.",
             )
 
     @classmethod
@@ -176,11 +177,11 @@ class DictionaryMaxlength:
 
     @classmethod
     def from_dicts(
-            cls,
-            base_dir: Optional[PathLike] = None,
-            paths: Optional[SlotPathMap] = None,
-            overrides: Optional[SlotPathMap] = None,
-            appends: Optional[SlotPathMap] = None,
+        cls,
+        base_dir: Optional[PathLike] = None,
+        paths: Optional[SlotPathMap] = None,
+        overrides: Optional[SlotPathMap] = None,
+        appends: Optional[SlotPathMap] = None,
     ) -> "DictionaryMaxlength":
         """
         Load OpenCC dictionaries directly from plain-text dictionary files.
@@ -352,7 +353,7 @@ class DictionaryMaxlength:
             for attr, path in overrides.items():
                 if attr not in file_map:
                     raise ValueError(
-                        "Unknown dictionary slot: {}".format(attr)
+                        "Unknown dictionary slot: {}".format(attr),
                     )
 
                 file_map[attr] = Path(path)
@@ -393,7 +394,7 @@ class DictionaryMaxlength:
             for attr, path in appends.items():
                 if not hasattr(instance, attr):
                     raise ValueError(
-                        "Unknown dictionary slot: {}".format(attr)
+                        "Unknown dictionary slot: {}".format(attr),
                     )
 
                 base_dict, base_max = getattr(instance, attr)
@@ -446,9 +447,9 @@ class DictionaryMaxlength:
         return dictionary, max_length
 
     def with_custom_dicts(
-            self,
-            overrides: Optional[SlotPairsMap] = None,
-            appends: Optional[SlotPairsMap] = None,
+        self,
+        overrides: Optional[SlotPairsMap] = None,
+        appends: Optional[SlotPairsMap] = None,
     ) -> "DictionaryMaxlength":
         """
         Apply in-memory custom dictionary pairs after this DictionaryMaxlength
@@ -505,9 +506,9 @@ class DictionaryMaxlength:
         return self
 
     def with_custom_dict_files(
-            self,
-            overrides: Optional[SlotPathMap] = None,
-            appends: Optional[SlotPathMap] = None,
+        self,
+        overrides: Optional[SlotPathMap] = None,
+        appends: Optional[SlotPathMap] = None,
     ) -> "DictionaryMaxlength":
         """
         Apply OpenCC-compatible custom dictionary files after this
@@ -565,8 +566,8 @@ class DictionaryMaxlength:
 
     @classmethod
     def _normalize_slot_path_map(
-            cls,
-            mapping: Optional[SlotPathMap],
+        cls,
+        mapping: Optional[SlotPathMap],
     ) -> Optional[Dict[str, PathLike]]:
         if mapping is None:
             return None
@@ -595,7 +596,7 @@ class DictionaryMaxlength:
 
         if not base.is_dir():
             raise FileNotFoundError(
-                "Dictionary directory does not exist: {}".format(base)
+                "Dictionary directory does not exist: {}".format(base),
             )
 
         required_files = [
@@ -643,15 +644,15 @@ class DictionaryMaxlength:
                 "Dictionary directory is missing required files:\n"
                 + "\n".join(
                     "  - {}".format(name)
-                    for name in missing
-                )
+                        for name in missing
+                ),
             )
 
     def serialize_to_json(
-            self,
-            path: str,
-            pretty: bool = True,
-            sort_keys: bool = True,
+        self,
+        path: str,
+        pretty: bool = True,
+        sort_keys: bool = True,
     ) -> None:
         """
         Serialize the current dictionary set to JSON.

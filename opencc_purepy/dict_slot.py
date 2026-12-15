@@ -61,8 +61,8 @@ class DictSlot(str, Enum):
         if not isinstance(value, str):
             raise TypeError(
                 "Dictionary slot must be a DictSlot or str, got {}".format(
-                    type(value).__name__
-                )
+                    type(value).__name__,
+                ),
             )
 
         key = value.strip().lower().replace("_", "")

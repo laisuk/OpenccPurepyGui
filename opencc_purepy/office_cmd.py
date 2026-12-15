@@ -143,8 +143,8 @@ def main(args):
             output_stem = text_converter(output_stem)
 
         output_path = (
-                input_dir
-                / f"{output_stem}_converted.{office_format}"
+            input_dir
+            / f"{output_stem}_converted.{office_format}"
         )
         output_file = str(output_path)
 

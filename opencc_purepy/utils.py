@@ -55,30 +55,30 @@ def parse_custom_dict_spec(spec: str) -> CustomDictSpec:
     parts = spec.split(":", 2)
     if len(parts) != 3:
         raise ValueError(
-            "Invalid --custom-dict spec {!r}. Expected slot:mode:path".format(spec)
+            "Invalid --custom-dict spec {!r}. Expected slot:mode:path".format(spec),
         )
 
     slot, mode, path = (p.strip() for p in parts)
 
     if not slot:
         raise ValueError(
-            "Invalid --custom-dict spec {!r}: slot is empty".format(spec)
+            "Invalid --custom-dict spec {!r}: slot is empty".format(spec),
         )
 
     mode = mode.lower()
     if mode not in ("append", "override"):
         raise ValueError(
-            "Invalid --custom-dict mode {!r}. Expected append or override".format(mode)
+            "Invalid --custom-dict mode {!r}. Expected append or override".format(mode),
         )
 
     if not path:
         raise ValueError(
-            "Invalid --custom-dict spec {!r}: path is empty".format(spec)
+            "Invalid --custom-dict spec {!r}: path is empty".format(spec),
         )
 
     if not Path(path).is_file():
         raise ValueError(
-            "Custom dictionary file not found: {}".format(path)
+            "Custom dictionary file not found: {}".format(path),
         )
 
     return CustomDictSpec(
@@ -89,7 +89,7 @@ def parse_custom_dict_spec(spec: str) -> CustomDictSpec:
 
 
 def parse_custom_dict_specs(
-        specs: Optional[Iterable[str]],
+    specs: Optional[Iterable[str]],
 ) -> Tuple[SlotPathMap, SlotPathMap]:
     """
     Parse CLI ``--custom-dict`` strings into ``(overrides, appends)`` maps.
@@ -115,7 +115,7 @@ def parse_custom_dict_specs(
 
         if not Path(parsed.path).is_file():
             raise ValueError(
-                "Custom dictionary file not found: {}".format(parsed.path)
+                "Custom dictionary file not found: {}".format(parsed.path),
             )
 
         if parsed.mode == "override":
@@ -127,7 +127,7 @@ def parse_custom_dict_specs(
 
 
 def custom_dict_specs_to_maps(
-        specs: Optional[Iterable[CustomDictSpec]],
+    specs: Optional[Iterable[CustomDictSpec]],
 ) -> Tuple[SlotPathMap, SlotPathMap]:
     """
     Group ``CustomDictSpec`` records into ``(overrides, appends)`` maps.
@@ -158,8 +158,8 @@ def custom_dict_specs_to_maps(
 
 
 def ensure_distinct_paths(
-        input_path: Optional[PathLike],
-        output_path: Optional[PathLike],
+    input_path: Optional[PathLike],
+    output_path: Optional[PathLike],
 ) -> None:
     """Ensure input and output do not refer to the same normalized path."""
     import os
@@ -167,10 +167,10 @@ def ensure_distinct_paths(
         return
 
     input_norm = os.path.normcase(
-        os.path.normpath(os.path.abspath(input_path))
+        os.path.normpath(os.path.abspath(input_path)),
     )
     output_norm = os.path.normcase(
-        os.path.normpath(os.path.abspath(output_path))
+        os.path.normpath(os.path.abspath(output_path)),
     )
 
     if input_norm == output_norm:
@@ -181,8 +181,8 @@ TextConverter = Callable[[str], str]
 
 
 def make_text_converter(
-        opencc: "OpenCC",
-        args: "argparse.Namespace",
+    opencc: "OpenCC",
+    args: "argparse.Namespace",
 ) -> TextConverter:
     """
     Build the shared text transformation pipeline.

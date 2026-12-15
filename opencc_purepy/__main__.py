@@ -12,10 +12,10 @@ except ImportError:
     PackageNotFoundError = Exception
 
 CONFIG_HELP = "Supported configurations: {}. Default: s2t.".format(
-    ", ".join(OpenCC.supported_configs())
+    ", ".join(OpenCC.supported_configs()),
 )
 SLOTS_HELP = "Available slots: {}.".format(
-    ", ".join(OpenCC.available_slots())
+    ", ".join(OpenCC.available_slots()),
 )
 
 
@@ -170,8 +170,22 @@ def main():
                 " " + SLOTS_HELP
         ),
     )
-    parser_convert.add_argument("--in-enc", metavar="<encoding>", default="UTF-8", help="Input encoding")
-    parser_convert.add_argument("--out-enc", metavar="<encoding>", default="UTF-8", help="Output encoding")
+    parser_convert.add_argument(
+        "--in-enc",
+        metavar="<encoding>",
+        default="auto",
+        help="Input encoding (default: auto for files, UTF-8 for stdin)",
+    )
+    parser_convert.add_argument(
+        "-q", "--quiet", action="store_true",
+        help="Suppress detection and completion messages",
+    )
+    parser_convert.add_argument(
+        "--out-enc",
+        metavar="<encoding>",
+        default="UTF-8",
+        help="Output encoding",
+    )
     parser_convert.set_defaults(func=_run_convert)
 
     # ---- office subcommand ----
@@ -179,8 +193,18 @@ def main():
         "office",
         help="Convert Office files using pure Python OpenCC",
     )
-    parser_office.add_argument("-i", "--input", metavar="<file>", help="Office document Input file")
-    parser_office.add_argument("-o", "--output", metavar="<file>", help="Office document Output file")
+    parser_office.add_argument(
+        "-i",
+        "--input",
+        metavar="<file>",
+        help="Office document Input file",
+    )
+    parser_office.add_argument(
+        "-o",
+        "--output",
+        metavar="<file>",
+        help="Office document Output file",
+    )
     parser_office.add_argument(
         "-c",
         "--config",
@@ -200,7 +224,8 @@ def main():
         "--norm-compat",
         action="store_true",
         default=False,
-        help="Normalize CJK Compatibility Ideographs before conversion. (Default: False)",
+        help="Normalize CJK Compatibility Ideographs before conversion. (Default: "
+             "False)",
     )
     parser_office.add_argument(
         "-E",
@@ -298,7 +323,8 @@ def main():
         '-c',
         '--compact',
         action='store_true', default=False,
-        help='Enable non-indented JSON compact output')
+        help='Enable non-indented JSON compact output',
+    )
     parser_dictgen.add_argument(
         "-d",
         "--dicts",

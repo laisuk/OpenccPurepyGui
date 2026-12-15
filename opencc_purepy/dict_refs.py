@@ -1,15 +1,18 @@
 from dataclasses import dataclass
 import inspect
-from typing import Callable, Dict, List, Optional, Tuple, Union, cast
+from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple, Union, cast
 
-try:
+if TYPE_CHECKING:
     from typing import Protocol
-except ImportError:
+else:
     try:
-        from typing_extensions import Protocol
+        from typing import Protocol
     except ImportError:
-        class Protocol(object):
-            pass
+        try:
+            from typing_extensions import Protocol
+        except ImportError:
+            class Protocol(object):
+                pass
 
 DictSlot = Tuple[Dict[str, str], int]
 
@@ -23,16 +26,15 @@ class StarterUnionLike(Protocol):
     cap: int
     indexed: bool
 
-    def build_starter_index(self) -> None:
-        ...
+    def build_starter_index(self) -> None: ...
 
 
 RoundInput = Union[None, DictSlot, List[DictSlot], StarterUnionLike]
 
 
 def _check_delegates(
-        segment_replace: Optional[Callable[..., str]],
-        union_replace: Optional[Callable[..., str]],
+    segment_replace: Optional[Callable[..., str]],
+    union_replace: Optional[Callable[..., str]],
 ) -> None:
     if segment_replace is not None:
         try:
@@ -58,7 +60,8 @@ def _check_delegates(
         if positional and len(positional) < 2:
             raise TypeError("union_replace must accept text and union")
 
-    if segment_replace is not None and union_replace is not None and segment_replace is union_replace:
+    if (segment_replace is not None and union_replace is not None and segment_replace
+            is union_replace):
         raise TypeError("segment_replace and union_replace must differ")
 
 
@@ -83,7 +86,10 @@ class DictRefs:
 
     @staticmethod
     def _is_starter_union_like(value: object) -> bool:
-        return value is not None and hasattr(value, "merged_map") and hasattr(value, "cap")
+        return value is not None and hasattr(value, "merged_map") and hasattr(
+            value,
+            "cap",
+        )
 
     @staticmethod
     def _as_slots_and_cap(value: RoundInput) -> Tuple[List[DictSlot], int]:
@@ -102,13 +108,18 @@ class DictRefs:
             slots: List[DictSlot] = []
             max_len = 0
             for item in value:
-                if isinstance(item, tuple) and len(item) == 2 and isinstance(item[0], dict):
+                if isinstance(item, tuple) and len(item) == 2 and isinstance(
+                        item[0],
+                        dict,
+                ):
                     dictionary, length = item
                     slot_len = length
                     slots.append((dictionary, slot_len))
                     max_len = max(max_len, slot_len)
                 else:
-                    raise TypeError("Round list contains non-slot entry: {}".format(type(item)))
+                    raise TypeError(
+                        "Round list contains non-slot entry: {}".format(type(item)),
+                    )
             return slots, max_len
 
         raise TypeError("Unsupported round input type: {}".format(type(value)))
@@ -126,11 +137,11 @@ class DictRefs:
         return [cap for _slots, cap in self._normalize()]
 
     def apply_segment_replace(
-            self,
-            input_text: str,
-            segment_replace: Optional[Callable[[str, List[DictSlot], int], str]] = None,
-            union_replace: Optional[Callable[[str, StarterUnionLike], str]] = None,
-            validate_delegates: bool = True,
+        self,
+        input_text: str,
+        segment_replace: Optional[Callable[[str, List[DictSlot], int], str]] = None,
+        union_replace: Optional[Callable[[str, StarterUnionLike], str]] = None,
+        validate_delegates: bool = True,
     ) -> str:
         if validate_delegates:
             _check_delegates(segment_replace, union_replace)

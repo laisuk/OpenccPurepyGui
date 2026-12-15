@@ -4,6 +4,7 @@ import os
 import sys
 
 from opencc_purepy import OpenCC
+from opencc_purepy.plain_text_encoding import decode_plain_text
 from opencc_purepy.utils import (
     ensure_distinct_paths,
     make_text_converter,
@@ -40,6 +41,7 @@ def main(args):
               Requires ``detofu``.
             - ``in_enc``: Input text encoding.
             - ``out_enc``: Output text encoding.
+            - ``quiet``: Suppress progress and completion messages.
             - ``custom_dict``: Optional repeated custom dictionary specs in
               ``slot:mode:path`` form.
 
@@ -47,7 +49,8 @@ def main(args):
         int: ``0`` on success, otherwise ``1``.
     """
     if args.config is None:
-        print("ℹ️  Config not specified. Use default 's2t'", file=sys.stderr)
+        if not args.quiet:
+            print("ℹ️  Config not specified. Use default 's2t'", file=sys.stderr)
         args.config = "s2t"
 
     if args.input and not os.path.isfile(args.input):
@@ -85,10 +88,22 @@ def main(args):
 
     try:
         if args.input:
-            with io.open(args.input, "r", encoding=args.in_enc) as f:
-                input_str = f.read()
+            with open(args.input, "rb") as f:
+                data = f.read()
         else:
-            input_str = sys.stdin.buffer.read().decode(args.in_enc)
+            data = sys.stdin.buffer.read()
+
+        input_encoding = args.in_enc.strip()
+        auto = input_encoding.lower() == "auto"
+        detect_file = auto and bool(args.input) and bool(data)
+        input_str, encoding = decode_plain_text(
+            data,
+            detect_file,
+            encoding="utf-8" if auto else input_encoding,
+            normalize_newlines=bool(args.input),
+        )
+        if detect_file and not args.quiet:
+            print(f"Detected input encoding: {encoding}.", file=sys.stderr)
 
         output_str = text_converter(input_str)
 
@@ -132,6 +147,7 @@ def main(args):
             sys.stdout.write("\n")
             sys.stdout.flush()
 
+    if not args.quiet and sys.stderr.isatty():
         status = f"Conversion completed ({args.config}"
 
         if args.norm_compat_extended:
@@ -145,7 +161,7 @@ def main(args):
         if specs:
             custom_status = ",".join(
                 f"{spec.slot.name}:{spec.mode}"
-                for spec in specs
+                    for spec in specs
             )
             status += f", custom:{custom_status}"
 

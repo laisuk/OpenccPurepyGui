@@ -2,7 +2,17 @@ import os
 import re
 import sys
 from enum import Enum
-from typing import Dict, Iterable, List, Mapping, Optional, Tuple, Union
+from typing import (
+    AbstractSet,
+    Dict,
+    Iterable,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+)
 
 from .utils import CustomDictSpec
 from .unicode_compat import (
@@ -10,7 +20,7 @@ from .unicode_compat import (
     normalize_unicode_compat,
     normalize_compat_extended,
 )
-from .detofu import DeTofuLevel, DeTofuMap, parse_level, detofu
+from .detofu import DeTofuLevel, DeTofuMap, parse_level, detofu, DeTofuPairs
 from .dict_refs import DictRefs, StarterUnionLike
 from .dict_slot import DictSlot
 from .dictionary_lib import DictionaryMaxlength, PathLike, SlotPathMap
@@ -20,7 +30,9 @@ from .union_cache import UnionCache, UnionKey
 STRIP_REGEX = re.compile(r"[!-/:-@\[-`{-~\t\n\v\f\r 0-9A-Za-z_著]")
 
 DELIMITERS = frozenset(
-    " \t\n\r!\"#$%&'()*+,-./:;<=>?@[\\]^_{}|~＝、。“”‘’『』「」﹁﹂—－（）《》〈〉？！…／＼︒︑︔︓︿﹀︹︺︙︐［﹇］﹈︕︖︰︳︴︽︾︵︶｛︷｝︸﹃﹄【︻】︼　～．，；：")
+    " \t\n\r!\"#$%&'()*+,-./:;<=>?@[\\]^_{"
+    "}|~＝、。“”‘’『』「」﹁﹂—－（）《》〈〉？！…／＼︒︑︔︓︿﹀︹︺︙︐［﹇］﹈︕︖︰︳︴︽︾︵︶｛︷｝︸﹃﹄【︻】︼　～．，；：",
+)
 
 
 def _parallel_worker_count() -> int:
@@ -108,9 +120,9 @@ class OpenCC:
     CONFIG_LIST = [c.value for c in OpenccConfig]
 
     def __init__(
-            self,
-            config: _ConfigLike = None,
-            dictionary: Optional[DictionaryMaxlength] = None,
+        self,
+        config: _ConfigLike = None,
+        dictionary: Optional[DictionaryMaxlength] = None,
     ):
         """
         Initialize OpenCC with a given config.
@@ -158,12 +170,12 @@ class OpenCC:
 
     @classmethod
     def from_dicts(
-            cls,
-            config: _ConfigLike = None,
-            base_dir: Optional[PathLike] = None,
-            paths: Optional[SlotPathMap] = None,
-            overrides: Optional[SlotPathMap] = None,
-            appends: Optional[SlotPathMap] = None,
+        cls,
+        config: _ConfigLike = None,
+        base_dir: Optional[PathLike] = None,
+        paths: Optional[SlotPathMap] = None,
+        overrides: Optional[SlotPathMap] = None,
+        appends: Optional[SlotPathMap] = None,
     ) -> "OpenCC":
         """
         Create an ``OpenCC`` instance using dictionaries loaded from text files.
@@ -277,9 +289,9 @@ class OpenCC:
 
     @classmethod
     def from_dict_files(
-            cls,
-            config: _ConfigLike = None,
-            specs: Optional[Iterable[CustomDictSpec]] = None,
+        cls,
+        config: _ConfigLike = None,
+        specs: Optional[Iterable[CustomDictSpec]] = None,
     ) -> "OpenCC":
         """
         Create an ``OpenCC`` instance from packaged JSON dictionaries plus
@@ -337,7 +349,7 @@ class OpenCC:
                 dictionary.with_custom_dict_files(appends={spec.slot: spec.path})
             else:
                 raise ValueError(
-                    "Invalid custom dictionary mode: {}".format(spec.mode)
+                    "Invalid custom dictionary mode: {}".format(spec.mode),
                 )
 
         return cls(config, dictionary=dictionary)
@@ -414,7 +426,9 @@ class OpenCC:
         """
         return self._last_error
 
-    def get_split_ranges(self, text: str, inclusive: bool = False) -> List[Tuple[int, int]]:
+    def get_split_ranges(self, text: str, inclusive: bool = False) -> List[
+        Tuple[int, int]
+    ]:
         """
         Split the input into ranges of text between delimiters using regex.
 
@@ -448,10 +462,10 @@ class OpenCC:
         return ranges
 
     def segment_replace(
-            self,
-            text: str,
-            dictionaries: List[Tuple[Dict[str, str], int]],
-            max_word_length: int
+        self,
+        text: str,
+        dictionaries: List[Tuple[Dict[str, str], int]],
+        max_word_length: int,
     ) -> str:
         """
         Perform dictionary-based greedy replacement on segmented text (legacy path).
@@ -500,20 +514,27 @@ class OpenCC:
             with pool_type(processes=group_count) as pool:
                 results = pool.map(
                     convert_range_group,
-                    [(text, group, dictionaries, max_word_length, OpenCC.convert_segment) for group in groups],
+                    [(
+                        text,
+                        group,
+                        dictionaries,
+                        max_word_length,
+                        OpenCC.convert_segment,
+                    ) for group in groups],
                 )
-            return "".join(results)
+                return "".join(results)
 
         # Serial path
         return "".join(
             OpenCC.convert_segment(text[s:e], dictionaries, max_word_length)
-            for (s, e) in ranges
+                for (s, e) in ranges
         )
 
     @staticmethod
     def convert_segment(segment: str, dictionaries, max_word_length: int) -> str:
         """
-        Apply dictionary replacements to a text segment using greedy max-length matching.
+        Apply dictionary replacements to a text segment using greedy max-length
+        matching.
 
         :param segment: Text segment to convert
         :param dictionaries: List of (dict, max_length) tuples
@@ -611,7 +632,7 @@ class OpenCC:
 
         if getattr(union, "_starter_lengths", None) is not None:
             return convert_union_ranges_indexed(
-                segment, ((0, len(segment)),), union
+                segment, ((0, len(segment)),), union,
             )
 
         # Keep supporting duck-typed unions and older indexed objects that only
@@ -852,23 +873,45 @@ class OpenCC:
             )
         elif config_key in ("s2seal", "s2seal_punct"):
             refs = (
-                DictRefs(self.union_cache.ensure_indexed(
-                    UnionKey.S2T_PUNCT if config_key.endswith("_punct") else UnionKey.S2T))
-                .with_round_2(self.union_cache.ensure_indexed(UnionKey.SealVariantsOnly))
-                .with_round_3(self.union_cache.ensure_indexed(UnionKey.SealCharactersRevOnly))
+                DictRefs(
+                    self.union_cache.ensure_indexed(
+                        UnionKey.S2T_PUNCT if config_key.endswith(
+                            "_punct",
+                        ) else UnionKey.S2T,
+                    ),
+                )
+                .with_round_2(
+                    self.union_cache.ensure_indexed(UnionKey.SealVariantsOnly),
+                )
+                .with_round_3(
+                    self.union_cache.ensure_indexed(UnionKey.SealCharactersRevOnly),
+                )
             )
         elif config_key in ("seal2s", "seal2s_punct"):
             refs = (
                 DictRefs(self.union_cache.ensure_indexed(UnionKey.SealCharactersOnly))
-                .with_round_2(self.union_cache.ensure_indexed(UnionKey.SealVariantsRevOnly))
-                .with_round_3(self.union_cache.ensure_indexed(
-                    UnionKey.T2S_PUNCT if config_key.endswith("_punct") else UnionKey.T2S))
+                .with_round_2(
+                    self.union_cache.ensure_indexed(UnionKey.SealVariantsRevOnly),
+                )
+                .with_round_3(
+                    self.union_cache.ensure_indexed(
+                        UnionKey.T2S_PUNCT if config_key.endswith(
+                            "_punct",
+                        ) else UnionKey.T2S,
+                    ),
+                )
             )
         elif config_key in ("t2seal", "t2seal_punct", "seal2t", "seal2t_punct"):
             if config_key.startswith("t2seal"):
-                first, second = UnionKey.SealVariantsOnly, UnionKey.SealCharactersRevOnly
+                first, second = (
+                    UnionKey.SealVariantsOnly,
+                    UnionKey.SealCharactersRevOnly,
+                )
             else:
-                first, second = UnionKey.SealCharactersOnly, UnionKey.SealVariantsRevOnly
+                first, second = (
+                    UnionKey.SealCharactersOnly,
+                    UnionKey.SealVariantsRevOnly,
+                )
             refs = (
                 DictRefs(self.union_cache.ensure_indexed(first))
                 .with_round_2(self.union_cache.ensure_indexed(second))
@@ -883,275 +926,379 @@ class OpenCC:
 
     def s2t(self, input_text: str, punctuation: bool = False) -> str:
         """
-        Convert Simplified Chinese to Traditional Chinese.
+            Convert Simplified Chinese to Traditional Chinese.
 
-        :param input_text: The source string in Simplified Chinese
-        :param punctuation: Whether to convert punctuation
-        :return: Transformed string in Traditional Chinese
-        """
+            :param input_text: The source string in Simplified Chinese
+            :param punctuation: Whether to convert punctuation
+            :return: Transformed string in Traditional Chinese
+            """
         refs = self._get_dict_refs("s2t_punct" if punctuation else "s2t")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def t2s(self, input_text: str, punctuation: bool = False) -> str:
         """
-        Convert Traditional Chinese to Simplified Chinese.
+            Convert Traditional Chinese to Simplified Chinese.
 
-        :param input_text: The source string in Traditional Chinese
-        :param punctuation: Whether to convert punctuation
-        :return: Transformed string in Simplified Chinese
-        """
+            :param input_text: The source string in Traditional Chinese
+            :param punctuation: Whether to convert punctuation
+            :return: Transformed string in Simplified Chinese
+            """
         refs = self._get_dict_refs("t2s_punct" if punctuation else "t2s")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def s2tw(self, input_text: str, punctuation: bool = False) -> str:
         """
-        Convert Simplified Chinese to Traditional Chinese (Taiwan Standard).
+            Convert Simplified Chinese to Traditional Chinese (Taiwan Standard).
 
-        :param input_text: The source string
-        :param punctuation: Whether to convert punctuation
-        :return: Transformed string in Taiwan Traditional Chinese
-        """
+            :param input_text: The source string
+            :param punctuation: Whether to convert punctuation
+            :return: Transformed string in Taiwan Traditional Chinese
+            """
         refs = self._get_dict_refs("s2tw_punct" if punctuation else "s2tw")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def tw2s(self, input_text: str, punctuation: bool = False) -> str:
         """
-        Convert Traditional Chinese (Taiwan) to Simplified Chinese.
+            Convert Traditional Chinese (Taiwan) to Simplified Chinese.
 
-        :param input_text: The source string in Taiwan Traditional Chinese
-        :param punctuation: Whether to convert punctuation
-        :return: Transformed string in Simplified Chinese
-        """
+            :param input_text: The source string in Taiwan Traditional Chinese
+            :param punctuation: Whether to convert punctuation
+            :return: Transformed string in Simplified Chinese
+            """
         refs = self._get_dict_refs("tw2s_punct" if punctuation else "tw2s")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def s2twp(self, input_text: str, punctuation: bool = False) -> str:
         """
-        Convert Simplified Chinese to Traditional (Taiwan) with phrase and variant normalization.
+            Convert Simplified Chinese to Traditional (Taiwan) with phrase and variant
+            normalization.
 
-        Round 1: Simplified Chinese -> Traditional Chinese.
-        Round 2: Taiwan phrase and variant normalization.
+            Round 1: Simplified Chinese -> Traditional Chinese.
+            Round 2: Taiwan phrase and variant normalization.
 
-        :param input_text: The source string
-        :param punctuation: Whether to convert punctuation
-        :return: Transformed string
-        """
+            :param input_text: The source string
+            :param punctuation: Whether to convert punctuation
+            :return: Transformed string
+            """
         refs = self._get_dict_refs("s2twp_punct" if punctuation else "s2twp")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def tw2sp(self, input_text: str, punctuation: bool = False) -> str:
         """
-        Convert Traditional (Taiwan) with phrases to Simplified Chinese.
+            Convert Traditional (Taiwan) with phrases to Simplified Chinese.
 
-        :param input_text: The source string
-        :param punctuation: Whether to convert punctuation
-        :return: Transformed string
-        """
+            :param input_text: The source string
+            :param punctuation: Whether to convert punctuation
+            :return: Transformed string
+            """
         refs = self._get_dict_refs("tw2sp_punct" if punctuation else "tw2sp")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def s2hkp(self, input_text: str, punctuation: bool = False) -> str:
         """
-        Convert Simplified Chinese to Hong Kong Traditional with phrase and variant normalization.
+            Convert Simplified Chinese to Hong Kong Traditional with phrase and variant
+            normalization.
 
-        Round 1: Simplified Chinese -> Traditional Chinese.
-        Round 2: Hong Kong phrase and variant normalization.
+            Round 1: Simplified Chinese -> Traditional Chinese.
+            Round 2: Hong Kong phrase and variant normalization.
 
-        :param input_text: The source string
-        :param punctuation: Whether to convert punctuation
-        :return: Transformed string
-        """
+            :param input_text: The source string
+            :param punctuation: Whether to convert punctuation
+            :return: Transformed string
+            """
         refs = self._get_dict_refs("s2hkp_punct" if punctuation else "s2hkp")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def hk2sp(self, input_text: str, punctuation: bool = False) -> str:
         """
-        Convert Hong Kong Traditional with phrases and variants to Simplified Chinese.
+            Convert Hong Kong Traditional with phrases and variants to Simplified
+            Chinese.
 
-        :param input_text: Hong Kong Traditional Chinese input
-        :param punctuation: Whether to convert punctuation
-        :return: Simplified Chinese output
-        """
+            :param input_text: Hong Kong Traditional Chinese input
+            :param punctuation: Whether to convert punctuation
+            :return: Simplified Chinese output
+            """
         refs = self._get_dict_refs("hk2sp_punct" if punctuation else "hk2sp")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def s2hk(self, input_text: str, punctuation: bool = False) -> str:
         """
-        Convert Simplified Chinese to Traditional (Hong Kong Standard).
+            Convert Simplified Chinese to Traditional (Hong Kong Standard).
 
-        :param input_text: Simplified Chinese input
-        :param punctuation: Whether to convert punctuation
-        :return: Transformed string
-        """
+            :param input_text: Simplified Chinese input
+            :param punctuation: Whether to convert punctuation
+            :return: Transformed string
+            """
         refs = self._get_dict_refs("s2hk_punct" if punctuation else "s2hk")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def hk2s(self, input_text: str, punctuation: bool = False) -> str:
         """
-        Convert Traditional (Hong Kong) to Simplified Chinese.
+            Convert Traditional (Hong Kong) to Simplified Chinese.
 
-        :param input_text: Hong Kong Traditional Chinese input
-        :param punctuation: Whether to convert punctuation
-        :return: Simplified Chinese output
-        """
+            :param input_text: Hong Kong Traditional Chinese input
+            :param punctuation: Whether to convert punctuation
+            :return: Simplified Chinese output
+            """
         refs = self._get_dict_refs("hk2s_punct" if punctuation else "hk2s")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def t2tw(self, input_text: str, punctuation: bool = False) -> str:
         """
-        Convert Traditional Chinese to Taiwan Standard Traditional Chinese.
+            Convert Traditional Chinese to Taiwan Standard Traditional Chinese.
 
-        :param input_text: Text to convert, independently of the active config.
-        :param punctuation: Whether to apply Traditional-style punctuation mappings.
-        :return: Converted text. Conversion exceptions propagate.
-        """
+            :param input_text: Text to convert, independently of the active config.
+            :param punctuation: Whether to apply Traditional-style punctuation mappings.
+            :return: Converted text. Conversion exceptions propagate.
+            """
         refs = self._get_dict_refs("t2tw_punct" if punctuation else "t2tw")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def t2twp(self, input_text: str, punctuation: bool = False) -> str:
         """Convert Traditional Chinese to Taiwan Traditional with idioms.
 
-        Phrase mappings take precedence over phrase-level and character-level
-        Taiwan variant mappings in a single dictionary pass.
+            Phrase mappings take precedence over phrase-level and character-level
+            Taiwan variant mappings in a single dictionary pass.
 
-        :param input_text: Traditional Chinese text to convert.
-        :param punctuation: Whether to convert punctuation to Traditional style.
-        :return: Taiwan Traditional Chinese text with idioms and variants normalized.
-        """
+            :param input_text: Traditional Chinese text to convert.
+            :param punctuation: Whether to convert punctuation to Traditional style.
+            :return: Taiwan Traditional Chinese text with idioms and variants
+            normalized.
+            """
         refs = self._get_dict_refs("t2twp_punct" if punctuation else "t2twp")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def tw2t(self, input_text: str, punctuation: bool = False) -> str:
         """
-        Convert Taiwan Traditional to general Traditional Chinese.
+            Convert Taiwan Traditional to general Traditional Chinese.
 
-        :param input_text: Text to convert, independently of the active config.
-        :param punctuation: Whether to apply Traditional-style punctuation mappings.
-        :return: Converted text. Conversion exceptions propagate.
-        """
+            :param input_text: Text to convert, independently of the active config.
+            :param punctuation: Whether to apply Traditional-style punctuation mappings.
+            :return: Converted text. Conversion exceptions propagate.
+            """
         refs = self._get_dict_refs("tw2t_punct" if punctuation else "tw2t")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def tw2tp(self, input_text: str, punctuation: bool = False) -> str:
         """Convert Taiwan Traditional with idioms to general Traditional Chinese.
 
-        Reverse phrase mappings take precedence over phrase-level and
-        character-level reverse Taiwan variant mappings in a single dictionary
-        pass.
+            Reverse phrase mappings take precedence over phrase-level and
+            character-level reverse Taiwan variant mappings in a single dictionary
+            pass.
 
-        :param input_text: Taiwan Traditional Chinese text to convert.
-        :param punctuation: Whether to convert punctuation to Traditional style.
-        :return: General Traditional Chinese text with idioms and variants reversed.
-        """
+            :param input_text: Taiwan Traditional Chinese text to convert.
+            :param punctuation: Whether to convert punctuation to Traditional style.
+            :return: General Traditional Chinese text with idioms and variants reversed.
+            """
         refs = self._get_dict_refs("tw2tp_punct" if punctuation else "tw2tp")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def t2hk(self, input_text: str, punctuation: bool = False) -> str:
         """
-        Convert Traditional Chinese to Hong Kong variant.
+            Convert Traditional Chinese to Hong Kong variant.
 
-        :param input_text: Text to convert, independently of the active config.
-        :param punctuation: Whether to apply Traditional-style punctuation mappings.
-        :return: Converted text. Conversion exceptions propagate.
-        """
+            :param input_text: Text to convert, independently of the active config.
+            :param punctuation: Whether to apply Traditional-style punctuation mappings.
+            :return: Converted text. Conversion exceptions propagate.
+            """
         refs = self._get_dict_refs("t2hk_punct" if punctuation else "t2hk")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def t2hkp(self, input_text: str, punctuation: bool = False) -> str:
         """Convert Traditional Chinese to Hong Kong Traditional with idioms.
 
-        Phrase mappings take precedence over phrase-level and character-level
-        Hong Kong variant mappings in a single dictionary pass.
+            Phrase mappings take precedence over phrase-level and character-level
+            Hong Kong variant mappings in a single dictionary pass.
 
-        :param input_text: Traditional Chinese text to convert.
-        :param punctuation: Whether to convert punctuation to Traditional style.
-        :return: Hong Kong Traditional text with idioms and variants normalized.
-        """
+            :param input_text: Traditional Chinese text to convert.
+            :param punctuation: Whether to convert punctuation to Traditional style.
+            :return: Hong Kong Traditional text with idioms and variants normalized.
+            """
         refs = self._get_dict_refs("t2hkp_punct" if punctuation else "t2hkp")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def hk2t(self, input_text: str, punctuation: bool = False) -> str:
         """
-        Convert Hong Kong Traditional to standard Traditional Chinese.
+            Convert Hong Kong Traditional to standard Traditional Chinese.
 
-        :param input_text: Text to convert, independently of the active config.
-        :param punctuation: Whether to apply Traditional-style punctuation mappings.
-        :return: Converted text. Conversion exceptions propagate.
-        """
+            :param input_text: Text to convert, independently of the active config.
+            :param punctuation: Whether to apply Traditional-style punctuation mappings.
+            :return: Converted text. Conversion exceptions propagate.
+            """
         refs = self._get_dict_refs("hk2t_punct" if punctuation else "hk2t")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def hk2tp(self, input_text: str, punctuation: bool = False) -> str:
         """Convert Hong Kong Traditional with idioms to general Traditional Chinese.
 
-        Reverse phrase mappings take precedence over phrase-level and
-        character-level reverse Hong Kong variant mappings in a single
-        dictionary pass.
+            Reverse phrase mappings take precedence over phrase-level and
+            character-level reverse Hong Kong variant mappings in a single
+            dictionary pass.
 
-        :param input_text: Hong Kong Traditional Chinese text to convert.
-        :param punctuation: Whether to convert punctuation to Traditional style.
-        :return: General Traditional Chinese text with idioms and variants reversed.
-        """
+            :param input_text: Hong Kong Traditional Chinese text to convert.
+            :param punctuation: Whether to convert punctuation to Traditional style.
+            :return: General Traditional Chinese text with idioms and variants reversed.
+            """
         refs = self._get_dict_refs("hk2tp_punct" if punctuation else "hk2tp")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def t2jp(self, input_text: str, punctuation: bool = False) -> str:
         """
-        Convert Traditional Chinese to Japanese variants.
+            Convert Traditional Chinese to Japanese variants.
 
-        :param input_text: Text to convert, independently of the active config.
-        :param punctuation: Whether to apply Traditional-style punctuation mappings.
-        :return: Converted text. Conversion exceptions propagate.
-        """
+            :param input_text: Text to convert, independently of the active config.
+            :param punctuation: Whether to apply Traditional-style punctuation mappings.
+            :return: Converted text. Conversion exceptions propagate.
+            """
         refs = self._get_dict_refs("t2jp_punct" if punctuation else "t2jp")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def jp2t(self, input_text: str, punctuation: bool = False) -> str:
         """
-        Convert Japanese Shinjitai (modern Kanji) to Traditional Chinese.
+            Convert Japanese Shinjitai (modern Kanji) to Traditional Chinese.
 
-        :param input_text: Text to convert, independently of the active config.
-        :param punctuation: Whether to apply Traditional-style punctuation mappings.
-        :return: Converted text. Conversion exceptions propagate.
-        """
+            :param input_text: Text to convert, independently of the active config.
+            :param punctuation: Whether to apply Traditional-style punctuation mappings.
+            :return: Converted text. Conversion exceptions propagate.
+            """
         refs = self._get_dict_refs("jp2t_punct" if punctuation else "jp2t")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def s2seal(self, input_text: str, punctuation: bool = False) -> str:
-        """Convert Simplified Chinese to Small Seal Script, independently of the active config.
+        """Convert Simplified Chinese to Small Seal Script, independently of the
+            active config.
 
-        Optional punctuation follows the corresponding Chinese conversion.
-        Conversion exceptions propagate.
-        """
+            Optional punctuation follows the corresponding Chinese conversion.
+            Conversion exceptions propagate.
+            """
         refs = self._get_dict_refs("s2seal_punct" if punctuation else "s2seal")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def t2seal(self, input_text: str, punctuation: bool = False) -> str:
-        """Convert Traditional Chinese to Small Seal Script, independently of the active config.
+        """Convert Traditional Chinese to Small Seal Script, independently of the
+            active config.
 
-        Optional punctuation follows the corresponding Chinese conversion.
-        Conversion exceptions propagate.
-        """
+            Optional punctuation follows the corresponding Chinese conversion.
+            Conversion exceptions propagate.
+            """
         refs = self._get_dict_refs("t2seal_punct" if punctuation else "t2seal")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def seal2s(self, input_text: str, punctuation: bool = False) -> str:
-        """Convert Small Seal Script to Simplified Chinese, independently of the active config.
+        """Convert Small Seal Script to Simplified Chinese, independently of the
+            active config.
 
-        Optional punctuation follows the corresponding Chinese conversion.
-        Conversion exceptions propagate.
-        """
+            Optional punctuation follows the corresponding Chinese conversion.
+            Conversion exceptions propagate.
+            """
         refs = self._get_dict_refs("seal2s_punct" if punctuation else "seal2s")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def seal2t(self, input_text: str, punctuation: bool = False) -> str:
-        """Convert Small Seal Script to Traditional Chinese, independently of the active config.
+        """Convert Small Seal Script to Traditional Chinese, independently of the
+            active config.
 
-        Optional punctuation follows the corresponding Chinese conversion.
-        Conversion exceptions propagate.
-        """
+            Optional punctuation follows the corresponding Chinese conversion.
+            Conversion exceptions propagate.
+            """
         refs = self._get_dict_refs("seal2t_punct" if punctuation else "seal2t")
-        return refs.apply_segment_replace(input_text, union_replace=self.union_replace, validate_delegates=False)
+        return refs.apply_segment_replace(
+            input_text,
+            union_replace=self.union_replace,
+            validate_delegates=False,
+        )
 
     def convert(self, input_text: str, punctuation: bool = False) -> str:
         """
@@ -1363,10 +1510,11 @@ class OpenCC:
 
     @staticmethod
     def detofu(
-            text: Optional[str],
-            level: Union[DeTofuLevel, str] = DeTofuLevel.ExtB,
+        text: Optional[str],
+        level: Union[DeTofuLevel, str] = DeTofuLevel.ExtB,
     ) -> str:
-        """Apply DeTofu display-compatible fallbacks to mapped rare CJK extension characters.
+        """Apply DeTofu display-compatible fallbacks to mapped rare CJK extension
+        characters.
 
         DeTofu is a display compatibility pass. It does not modify OpenCC
         conversion dictionaries, phrase matching, regional variant selection,
@@ -1385,9 +1533,9 @@ class OpenCC:
 
     @staticmethod
     def detofu_with_custom_file(
-            text: Optional[str],
-            level: Union[DeTofuLevel, str],
-            path: str,
+        text: Optional[str],
+        level: Union[DeTofuLevel, str],
+        path: Optional[str],
     ) -> str:
         """Apply DeTofu using built-in mappings plus a custom fallback file.
 
@@ -1423,9 +1571,9 @@ class OpenCC:
 
     @staticmethod
     def detofu_with_custom_pairs(
-            text: Optional[str],
-            level: Union[DeTofuLevel, str],
-            pairs: Union[Mapping[str, str], Iterable[Tuple[str, str]]],
+        text: Optional[str],
+        level: Union[DeTofuLevel, str],
+        pairs: Optional[DeTofuPairs],
     ) -> str:
         """Apply DeTofu using built-in mappings plus custom in-memory pairs.
 
@@ -1456,15 +1604,19 @@ class OpenCC:
         )
 
 
-def chunk_ranges(ranges: List[Tuple[int, int]], group_count: int) -> List[List[Tuple[int, int]]]:
+def chunk_ranges(ranges: List[Tuple[int, int]], group_count: int) -> List[
+    List[Tuple[int, int]]
+]:
     """
     Split a list of (start, end) index ranges into evenly sized chunks.
 
-    This function divides the input list of ranges into approximately equal-sized sublists,
+    This function divides the input list of ranges into approximately equal-sized
+    sublists,
     useful for distributing work across multiple worker processes or threads.
 
     :param ranges: A list of (start, end) index tuples representing text segments.
-    :param group_count: Number of groups to divide the ranges into (typically the number of worker processes).
+    :param group_count: Number of groups to divide the ranges into (typically the
+    number of worker processes).
     :return: A list of range groups, each being a list of (start, end) tuples.
     """
     chunk_size = (len(ranges) + group_count - 1) // group_count
@@ -1491,26 +1643,38 @@ def convert_range_group(args):
     conv = convert_segment_fn  # local bind
     return ''.join(
         conv(text[start:end], dictionaries, max_word_length)
-        for start, end in group_ranges
+            for start, end in group_ranges
     )
 
 
-def convert_range_group_union(args: Tuple[str, List[Tuple[int, int]], StarterUnionLike]) -> str:
+def convert_range_group_union(
+    args: Tuple[str, List[Tuple[int, int]], StarterUnionLike],
+) -> str:
     text, group_ranges, union = args
     return convert_union_ranges_indexed(text, group_ranges, union)
 
 
 def convert_union_ranges_indexed(
-        text: str,
-        ranges: Iterable[Tuple[int, int]],
-        union: StarterUnionLike,
+    text: str,
+    ranges: Iterable[Tuple[int, int]],
+    union: StarterUnionLike,
 ) -> str:
     """Convert ranges in one loop without matching across their ends."""
     lengths = getattr(union, "_starter_lengths", None)
     if lengths is None:
         return "".join(
             OpenCC.convert_union_indexed(text[start:end], union)
-            for start, end in ranges
+                for start, end in ranges
+        )
+
+    prefixes = getattr(union, "_two_code_point_prefixes", None)
+    if prefixes is not None and type(text) is str and not text.isascii():
+        return _convert_union_ranges_with_prefixes(
+            text,
+            ranges,
+            union,
+            lengths,
+            prefixes,
         )
 
     get = union.merged_map.get
@@ -1530,6 +1694,60 @@ def convert_union_ranges_indexed(
             for length in length_get(starter, ()):
                 if length > remaining or (cap and length > cap):
                     continue
+                replacement = get(text[i:i + length])
+                if replacement is not None:
+                    append(replacement)
+                    i += length
+                    break
+            else:
+                append(starter)
+                i += 1
+    return "".join(out)
+
+
+def _convert_union_ranges_with_prefixes(
+    text: str,
+    ranges: Iterable[Tuple[int, int]],
+    union: StarterUnionLike,
+    lengths: Mapping[str, Sequence[int]],
+    prefixes: AbstractSet[str],
+) -> str:
+    """Reject impossible multi-code-point matches before probing the merged map."""
+    get = union.merged_map.get
+    length_get = lengths.get
+    cap = union.cap
+    out = []
+    append = out.append
+    n = len(text)
+    for start, end in ranges:
+        # Match the slicing semantics of the original range-group helper.
+        if start < 0 or end < 0 or end > n:
+            start, end, _ = slice(start, end).indices(n)
+        i = start
+        while i < end:
+            starter = text[i]
+            remaining = end - i
+            candidates = length_get(starter, ())
+            check_prefix = True
+            for length in candidates:
+                if length > remaining or (cap and length > cap):
+                    continue
+                if check_prefix and length >= 2:
+                    pair = text[i:i + 2]
+                    if pair not in prefixes:
+                        # Descending lengths leave only the optional singleton.
+                        replacement = get(starter) if candidates[-1] == 1 else None
+                        append(starter if replacement is None else replacement)
+                        i += 1
+                        break
+                    check_prefix = False
+                    if length == 2:
+                        replacement = get(pair)
+                        if replacement is not None:
+                            append(replacement)
+                            i += 2
+                            break
+                        continue
                 replacement = get(text[i:i + length])
                 if replacement is not None:
                     append(replacement)

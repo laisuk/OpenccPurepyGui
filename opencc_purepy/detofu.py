@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Dict, Iterable, Iterator, Mapping, Optional, Tuple, Union
 
 
+DeTofuPairs = Union[Mapping[str, str], Iterable[Tuple[str, str]]]
+
 class DeTofuLevel(IntEnum):
     """Minimum CJK Unified Ideographs extension to replace."""
 
@@ -31,7 +33,7 @@ class DeTofuEntry:
 _BUILTIN_ENTRIES: Optional[tuple[DeTofuEntry, ...]] = None
 
 
-def parse_level(value: str) -> DeTofuLevel:
+def parse_level(value: Optional[str]) -> DeTofuLevel:
     """Parse a DeTofu level name.
 
     Args:
@@ -68,7 +70,7 @@ def parse_level(value: str) -> DeTofuLevel:
 
     raise ValueError(
         "Supported DeTofu levels: all, ext-b, ext-c, ext-d, "
-        "ext-e, ext-f, ext-g, ext-h, ext-i."
+        "ext-e, ext-f, ext-g, ext-h, ext-i.",
     )
 
 
@@ -203,11 +205,11 @@ class DeTofuMap:
         return self._with_custom_entries(parse_entries(text))
 
     def with_custom_pairs(
-            self,
-            pairs: Union[
-                Mapping[str, str],
-                Iterable[Tuple[str, str]]
-            ]
+        self,
+        pairs: Union[
+            Mapping[str, str],
+            Iterable[Tuple[str, str]],
+        ],
     ) -> "DeTofuMap":
         """Merge custom character fallback pairs into this map.
 
@@ -241,8 +243,8 @@ class DeTofuMap:
 
 
 def detofu(
-        text: Optional[str],
-        level: Union[DeTofuLevel, str] = DeTofuLevel.ExtB,
+    text: Optional[str],
+    level: Union[DeTofuLevel, str] = DeTofuLevel.ExtB,
 ) -> str:
     """Replace unsupported CJK extension characters with built-in fallbacks.
 
