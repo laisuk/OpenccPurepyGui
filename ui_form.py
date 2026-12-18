@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'form.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.12.0
+## Created by: Qt User Interface Compiler version 6.12.1
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -289,7 +289,7 @@ class Ui_MainWindow(object):
         self.lblSource.setFrameShape(QFrame.Shape.NoFrame)
         self.lblSource.setFrameShadow(QFrame.Shadow.Plain)
         self.lblSource.setLineWidth(1)
-        self.lblSource.setAlignment(Qt.AlignmentFlag.AlignLeading|Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+        self.lblSource.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
         self.lblSource.setMargin(3)
 
         self.horizontalLayout_source_info.addWidget(self.lblSource)
@@ -322,7 +322,7 @@ class Ui_MainWindow(object):
         font5.setPointSize(10)
         font5.setBold(False)
         self.lblCharCount.setFont(font5)
-        self.lblCharCount.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignTrailing|Qt.AlignmentFlag.AlignVCenter)
+        self.lblCharCount.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.lblCharCount.setMargin(1)
 
         self.horizontalLayout_source_info.addWidget(self.lblCharCount)
@@ -439,7 +439,7 @@ class Ui_MainWindow(object):
         self.lblDestination.setFrameShape(QFrame.Shape.NoFrame)
         self.lblDestination.setFrameShadow(QFrame.Shadow.Plain)
         self.lblDestination.setLineWidth(1)
-        self.lblDestination.setAlignment(Qt.AlignmentFlag.AlignLeading|Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+        self.lblDestination.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
         self.lblDestination.setMargin(3)
         self.lblDestination.setIndent(-1)
 
@@ -768,7 +768,6 @@ class Ui_MainWindow(object):
         MainWindow.setCentralWidget(self.centralwidget)
         self.menubar = QMenuBar(MainWindow)
         self.menubar.setObjectName(u"menubar")
-        self.menubar.setGeometry(QRect(0, 0, 1155, 26))
         self.menuFile = QMenu(self.menubar)
         self.menuFile.setObjectName(u"menuFile")
         self.menuHelp = QMenu(self.menubar)
@@ -780,6 +779,11 @@ class Ui_MainWindow(object):
         icon22 = QIcon()
         icon22.addFile(u":/images/resource/icons8-theme-48.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         self.menuTheme.setIcon(icon22)
+        self.menuStartupConversionMode = QMenu(self.menuSettings)
+        self.menuStartupConversionMode.setObjectName(u"menuStartupConversionMode")
+        icon23 = QIcon()
+        icon23.addFile(u":/images/resource/jianfan.png", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.menuStartupConversionMode.setIcon(icon23)
         self.menuEdit = QMenu(self.menubar)
         self.menuEdit.setObjectName(u"menuEdit")
         self.menuView = QMenu(self.menubar)
@@ -799,6 +803,7 @@ class Ui_MainWindow(object):
         self.menuHelp.addAction(self.actionAbout)
         self.menuSettings.addAction(self.actionConvertFilename)
         self.menuSettings.addAction(self.actionAutoDetectCjkEncoding)
+        self.menuSettings.addAction(self.menuStartupConversionMode.menuAction())
         self.menuSettings.addSeparator()
         self.menuSettings.addAction(self.actionAddPdfPageHeader)
         self.menuSettings.addAction(self.actionCompactPdfText)
@@ -934,6 +939,7 @@ class Ui_MainWindow(object):
         self.menuHelp.setTitle(QCoreApplication.translate("MainWindow", u"Help", None))
         self.menuSettings.setTitle(QCoreApplication.translate("MainWindow", u"Settings", None))
         self.menuTheme.setTitle(QCoreApplication.translate("MainWindow", u"Theme", None))
+        self.menuStartupConversionMode.setTitle(QCoreApplication.translate("MainWindow", u"Startup Conversion Mode", None))
         self.menuEdit.setTitle(QCoreApplication.translate("MainWindow", u"Edit", None))
         self.menuView.setTitle(QCoreApplication.translate("MainWindow", u"View", None))
     # retranslateUi

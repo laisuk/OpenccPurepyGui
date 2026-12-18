@@ -111,8 +111,28 @@ class MainWindow(QMainWindow):
             self._theme_group.addAction(action)
             action.setChecked(theme_mode == normalize_mode(settings.value("theme/themeMode", 0)))
             action.triggered.connect(
-                lambda checked=False, mode=theme_mode: self._set_theme(mode)
+                lambda checked=False, t_mode=theme_mode: self._set_theme(t_mode)
             )
+
+        # Startup conversion direction is independent of the active mode.
+        startup_mode = settings.value("startupConversionMode", "s2t", type=str)
+        if startup_mode not in ("s2t", "t2s"):
+            startup_mode = "s2t"
+        self._startup_mode_group = QActionGroup(self)
+        self._startup_mode_group.setExclusive(True)
+        for label, mode in (("Simplified（简） → Traditional（繁）", "s2t"),
+                            ("Traditional（繁） → Simplified（简）", "t2s")):
+            action = self.ui.menuStartupConversionMode.addAction(self.tr(label))
+            action.setCheckable(True)
+            action.setData(mode)
+            self._startup_mode_group.addAction(action)
+            action.setChecked(mode == startup_mode)
+            action.triggered.connect(
+                lambda checked=False, c_mode=mode: QSettings().setValue(
+                    "startupConversionMode", c_mode)
+            )
+        if startup_mode == "t2s":
+            self.ui.rbT2s.setChecked(True)
 
         # Editor font
         font_string = settings.value("editor/font", "", type=str)

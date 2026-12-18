@@ -9,6 +9,10 @@ the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 
 ## [1.4.2] - Unreleased
 
+### Added
+
+- UI: added setting Startup Conversion Mode.
+
 ### Changed
 
 - Update curated Unicode Compatibility mapping table.
