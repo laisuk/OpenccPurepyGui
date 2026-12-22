@@ -1306,7 +1306,7 @@ class MainWindow(QMainWindow):
 
         # Auto-detect is an action, not an encoding state.
         auto_action = menu.addAction("Auto Detect")
-        assert auto_action is not None
+        # assert auto_action is not None
         auto_action.triggered.connect(self._auto_detect_current_text_file)
 
         menu.addSeparator()
