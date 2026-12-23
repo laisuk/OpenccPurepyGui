@@ -65,11 +65,11 @@ def _zip_has(zf: ZipFile, name: str) -> bool:
 # =============================================================================
 
 def extract_docx_all_text(
-        docx_path: str,
-        *,
-        include_part_headings: bool = False,
-        normalize_newlines: bool = True,
-        include_numbering: bool = True,
+    docx_path: str,
+    *,
+    include_part_headings: bool = False,
+    normalize_newlines: bool = True,
+    include_numbering: bool = True,
 ) -> str:
     """
     C#-equivalent of OpenXmlHelper.ExtractDocxAllText().
@@ -93,12 +93,14 @@ def extract_docx_all_text(
         names = zf.namelist()
 
         headers = sorted(
-            (n for n in names if n.lower().startswith("word/header") and n.lower().endswith(".xml")),
+            (n for n in names if
+            n.lower().startswith("word/header") and n.lower().endswith(".xml")),
             key=lambda s: s.lower(),
         )
 
         footers = sorted(
-            (n for n in names if n.lower().startswith("word/footer") and n.lower().endswith(".xml")),
+            (n for n in names if
+            n.lower().startswith("word/footer") and n.lower().endswith(".xml")),
             key=lambda s: s.lower(),
         )
 
@@ -154,7 +156,7 @@ def _extract_wordprocessingml_text(stream, ctx, output):
         if skip_note:
             return
         if paragraph is not None and ctx is not None and not paragraph[3] and (
-            paragraph[0] is not None or paragraph[2] is not None
+                paragraph[0] is not None or paragraph[2] is not None
         ):
             num_id, level = ctx.resolve_num(*paragraph[:3])
             if num_id is not None and level is not None:
@@ -173,7 +175,7 @@ def _extract_wordprocessingml_text(stream, ctx, output):
             note_type = _w_attr(attrs, "type") or ""
             note_id = _as_int(_w_attr(attrs, "id"))
             skip_note = note_type.lower() in ("separator", "continuationseparator") or (
-                note_id is not None and note_id <= 0
+                    note_id is not None and note_id <= 0
             )
         elif skip_note:
             return
@@ -399,7 +401,9 @@ class _TableFrame:
 class _LevelDef:
     num_fmt: str = ""
     lvl_text: str = ""
-    font_hint: Optional[str] = None  # Symbol / Wingdings / Wingdings 2 / Wingdings 3 / Courier New
+    font_hint: Optional[
+        str
+    ] = None  # Symbol / Wingdings / Wingdings 2 / Wingdings 3 / Courier New
 
 
 class NumberingContext:
@@ -444,10 +448,10 @@ class NumberingContext:
     # -------------------------------------------------------------------------
 
     def resolve_num(
-            self,
-            direct_num_id: Optional[int],
-            direct_ilvl: Optional[int],
-            style_id: Optional[str],
+        self,
+        direct_num_id: Optional[int],
+        direct_ilvl: Optional[int],
+        style_id: Optional[str],
     ) -> Tuple[Optional[int], Optional[int]]:
         # Match C#:
         # if directNumId.HasValue => (directNumId, directIlvl ?? 0)

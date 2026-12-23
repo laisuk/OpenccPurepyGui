@@ -10,9 +10,27 @@ from typing import Optional, Callable
 
 import PySide6
 from PySide6.QtCore import Qt, Slot, QThread, QEvent, QSettings
-from PySide6.QtGui import QGuiApplication, QTextCursor, QMouseEvent, QFont, QActionGroup, QIcon, QAction, QKeySequence
-from PySide6.QtWidgets import QApplication, QMainWindow, QFileDialog, QMessageBox, QPushButton, QMenu, QFontDialog, \
-    QWidget, QVBoxLayout
+from PySide6.QtGui import (
+    QAction,
+    QActionGroup,
+    QFont,
+    QGuiApplication,
+    QIcon,
+    QKeySequence,
+    QMouseEvent,
+    QTextCursor,
+)
+from PySide6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QFontDialog,
+    QMainWindow,
+    QMenu,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from workers.batch_worker import BatchWorker
 from widgets.dictionary_widget import DictionaryWidget
@@ -109,9 +127,11 @@ class MainWindow(QMainWindow):
             action.setCheckable(True)
             action.setData(theme_mode)
             self._theme_group.addAction(action)
-            action.setChecked(theme_mode == normalize_mode(settings.value("theme/themeMode", 0)))
+            action.setChecked(
+                theme_mode == normalize_mode(settings.value("theme/themeMode", 0)),
+            )
             action.triggered.connect(
-                lambda checked=False, t_mode=theme_mode: self._set_theme(t_mode)
+                lambda checked=False, t_mode=theme_mode: self._set_theme(t_mode),
             )
 
         # Startup conversion direction is independent of the active mode.
@@ -120,8 +140,10 @@ class MainWindow(QMainWindow):
             startup_mode = "s2t"
         self._startup_mode_group = QActionGroup(self)
         self._startup_mode_group.setExclusive(True)
-        for label, mode in (("Simplified（简） → Traditional（繁）", "s2t"),
-                            ("Traditional（繁） → Simplified（简）", "t2s")):
+        for label, mode in (
+                ("Simplified（简） → Traditional（繁）", "s2t"),
+                ("Traditional（繁） → Simplified（简）", "t2s"),
+        ):
             action = self.ui.menuStartupConversionMode.addAction(self.tr(label))
             action.setCheckable(True)
             action.setData(mode)
@@ -129,7 +151,8 @@ class MainWindow(QMainWindow):
             action.setChecked(mode == startup_mode)
             action.triggered.connect(
                 lambda checked=False, c_mode=mode: QSettings().setValue(
-                    "startupConversionMode", c_mode)
+                    "startupConversionMode", c_mode,
+                ),
             )
         if startup_mode == "t2s":
             self.ui.rbT2s.setChecked(True)
@@ -144,7 +167,7 @@ class MainWindow(QMainWindow):
 
         # Restore and synchronize the gutter on both editors.
         show_line_numbers = bool(
-            settings.value("editor/showLineNumbers", False, type=bool)
+            settings.value("editor/showLineNumbers", False, type=bool),
         )
         self.ui.actionShowLineNumbers.setChecked(show_line_numbers)
 
@@ -159,29 +182,29 @@ class MainWindow(QMainWindow):
 
         # General settings
         self.ui.actionConvertFilename.setChecked(
-            bool(settings.value("convertFilename", False, type=bool))
+            bool(settings.value("convertFilename", False, type=bool)),
         )
         self.ui.actionAutoDetectCjkEncoding.setChecked(
-            bool(settings.value("autoDetectCjkEncoding", False, type=bool))
+            bool(settings.value("autoDetectCjkEncoding", False, type=bool)),
         )
 
         # PDF settings
         self.ui.actionAddPdfPageHeader.setChecked(
-            bool(settings.value("pdf/addPageHeader", False, type=bool))
+            bool(settings.value("pdf/addPageHeader", False, type=bool)),
         )
         self.ui.actionCompactPdfText.setChecked(
-            bool(settings.value("pdf/compactExtractedText", False, type=bool))
+            bool(settings.value("pdf/compactExtractedText", False, type=bool)),
         )
         self.ui.actionAutoReflow.setChecked(
-            bool(settings.value("pdf/autoReflowText", True, type=bool))
+            bool(settings.value("pdf/autoReflowText", True, type=bool)),
         )
         self.ui.actionUsePdfTextExtractWorker.setChecked(
-            bool(settings.value("pdf/useTextExtractWorker", True, type=bool))
+            bool(settings.value("pdf/useTextExtractWorker", True, type=bool)),
         )
 
         self.ui.lblFilename.installEventFilter(self)
         self.ui.lblFilename.setToolTip(
-            "Click to reload the opened text file with another encoding"
+            "Click to reload the opened text file with another encoding",
         )
 
         # state
@@ -198,42 +221,43 @@ class MainWindow(QMainWindow):
         self._cancel_button.setDefault(False)  # type: ignore
         self._cancel_button.setFlat(True)  # type: ignore
         self._cancel_button.setStyleSheet(  # type: ignore
-            "QPushButton { padding: 2px 8px; margin: 0px; }"
+            "QPushButton { padding: 2px 8px; margin: 0px; }",
         )
         self._cancel_button.hide()  # type: ignore
         self._cancel_click_handler = None  # type: Optional[object]
-        # self._cancel_pdf_button.clicked.connect(self.on_pdf_cancel_clicked)  # type: ignore
+        # self._cancel_pdf_button.clicked.connect(self.on_pdf_cancel_clicked)  #
+        # type: ignore
         self.statusBar().addPermanentWidget(self._cancel_button)  # type: ignore
 
         self.ui.actionConvertFilename.toggled.connect(
             lambda checked: QSettings().setValue(
-                "convertFilename", checked
-            )
+                "convertFilename", checked,
+            ),
         )
         self.ui.actionAutoDetectCjkEncoding.toggled.connect(
             lambda checked: QSettings().setValue(
-                "autoDetectCjkEncoding", checked
-            )
+                "autoDetectCjkEncoding", checked,
+            ),
         )
         self.ui.actionAddPdfPageHeader.toggled.connect(
             lambda checked: QSettings().setValue(
-                "pdf/addPageHeader", checked
-            )
+                "pdf/addPageHeader", checked,
+            ),
         )
         self.ui.actionCompactPdfText.toggled.connect(
             lambda checked: QSettings().setValue(
-                "pdf/compactExtractedText", checked
-            )
+                "pdf/compactExtractedText", checked,
+            ),
         )
         self.ui.actionAutoReflow.toggled.connect(
             lambda checked: QSettings().setValue(
-                "pdf/autoReflowText", checked
-            )
+                "pdf/autoReflowText", checked,
+            ),
         )
         self.ui.actionUsePdfTextExtractWorker.toggled.connect(
             lambda checked: QSettings().setValue(
-                "pdf/useTextExtractWorker", checked
-            )
+                "pdf/useTextExtractWorker", checked,
+            ),
         )
 
         self.ui.tabWidget.setCurrentIndex(0)
@@ -247,7 +271,9 @@ class MainWindow(QMainWindow):
         self.ui.btnNormCompat.clicked.connect(self.btn_normCompat_clicked)
         self.ui.btnDeTofu.clicked.connect(self.btn_deTofu_clicked)
         self.ui.btnClearTbSource.clicked.connect(self.btn_clear_tb_source_clicked)
-        self.ui.btnClearTbDestination.clicked.connect(self.btn_clear_tb_destination_clicked)
+        self.ui.btnClearTbDestination.clicked.connect(
+            self.btn_clear_tb_destination_clicked,
+        )
         self.ui.tbSource.textChanged.connect(self.update_char_count)
         self.ui.rbStd.clicked.connect(self.std_select)
         self.ui.rbHK.clicked.connect(self.zhtw_hk_select)
@@ -264,16 +290,18 @@ class MainWindow(QMainWindow):
         self.ui.btnOutDir.clicked.connect(self.btn_out_directory_clicked)
         self.ui.cbManual.activated.connect(self.cb_manual_activated)
         self.ui.actionAbout.triggered.connect(self.action_about_triggered)
-        self.ui.actionSelectEditorFont.triggered.connect(self.action_select_editor_font_triggered)
+        self.ui.actionSelectEditorFont.triggered.connect(
+            self.action_select_editor_font_triggered,
+        )
         self.ui.actionExit.triggered.connect(btn_exit_click)
         self.ui.tbSource.fileDropped.connect(self._on_tb_source_file_dropped)
         self.ui.tbSource.pdfDropped.connect(self._on_tb_source_pdf_dropped)
         self.ui.tbSource.openXmlDropped.connect(self._on_tb_source_non_pdf_dropped)
         self.ui.actionFind.triggered.connect(
-            lambda: self.show_find_replace(False)
+            lambda: self.show_find_replace(False),
         )
         self.ui.actionReplace.triggered.connect(
-            lambda: self.show_find_replace(True)
+            lambda: self.show_find_replace(True),
         )
         self.ui.actionGoToLine.triggered.connect(self.show_go_to_line)
 
@@ -285,16 +313,24 @@ class MainWindow(QMainWindow):
         self.dictionary_tab.setFont(dictionary_font)
         dictionary_layout = QVBoxLayout(self.dictionary_tab)
         dictionary_layout.setObjectName("dictionaryLayout")
-        self.dictionary_widget = DictionaryWidget(OpenCC.available_slots(), self.dictionary_tab)
+        self.dictionary_widget = DictionaryWidget(
+            OpenCC.available_slots(),
+            self.dictionary_tab,
+        )
         dictionary_layout.addWidget(self.dictionary_widget)
         self.ui.tabWidget.addTab(
-            self.dictionary_tab, QIcon(":/images/resource/icons8-book-50.png"), "Dictionary（字典）"
+            self.dictionary_tab,
+            QIcon(":/images/resource/icons8-book-50.png"),
+            "Dictionary（字典）",
         )
         self.dictionary_widget.apply_requested.connect(self.apply_custom_dictionaries)
 
     def apply_custom_dictionaries(self, rows: list) -> None:
         if self._batch_thread is not None:
-            self.ui.statusbar.showMessage("Wait until batch conversion has finished before applying dictionaries.")
+            self.ui.statusbar.showMessage(
+                "Wait until batch conversion has finished before applying "
+                "dictionaries.",
+            )
             return
         try:
             specs: list[CustomDictSpec] = []
@@ -303,13 +339,18 @@ class MainWindow(QMainWindow):
                 path = row["path"].strip()
                 if not path:
                     continue
-                if row["slot"] not in slots or row["mode"] not in ("append", "override"):
+                if row["slot"] not in slots or row["mode"] not in (
+                        "append",
+                        "override",
+                ):
                     raise ValueError(f"Row {index}: invalid dictionary slot or mode")
-                specs.append(CustomDictSpec(
-                    slot=DictSlot.parse(row["slot"]),
-                    mode=row["mode"],
-                    path=path,
-                ))
+                specs.append(
+                    CustomDictSpec(
+                        slot=DictSlot.parse(row["slot"]),
+                        mode=row["mode"],
+                        path=path,
+                    ),
+                )
             candidate = OpenCC.from_dict_files(self.get_current_config(), specs)
         except Exception as error:
             self.ui.statusbar.showMessage(f"Dictionary application failed: {error}")
@@ -318,7 +359,8 @@ class MainWindow(QMainWindow):
         self.converter = candidate
         self.dictionary_widget.set_active_count(len(specs))
         self.ui.statusbar.showMessage(
-            f"Custom dictionaries applied ({len(specs)} files)." if specs else "Default dictionary restored."
+            f"Custom dictionaries applied ({len(specs)} files)." if specs else
+            "Default dictionary restored.",
         )
 
     def show_cancel_button(self, handler) -> None:
@@ -329,7 +371,9 @@ class MainWindow(QMainWindow):
         # Disconnect previous handler if we had one
         if getattr(self, "_cancel_click_handler", None) is not None:
             try:
-                self._cancel_button.clicked.disconnect(self._cancel_click_handler)  # type: ignore
+                self._cancel_button.clicked.disconnect(
+                    self._cancel_click_handler,
+                )  # type: ignore
             except (TypeError, RuntimeError):
                 pass
 
@@ -344,7 +388,9 @@ class MainWindow(QMainWindow):
 
         if getattr(self, "_cancel_click_handler", None) is not None:
             try:
-                self._cancel_button.clicked.disconnect(self._cancel_click_handler)  # type: ignore
+                self._cancel_button.clicked.disconnect(
+                    self._cancel_click_handler,
+                )  # type: ignore
             except (TypeError, RuntimeError):
                 pass
             self._cancel_click_handler = None
@@ -355,7 +401,8 @@ class MainWindow(QMainWindow):
         """Disable processing controls to prevent re-entry."""
         self.ui.btnProcess.setEnabled(False)
         self.ui.btnReflow.setEnabled(False)  # optional
-        # self.ui.tabWidget.setEnabled(False)  # optional — prevents switching tabs mid-process
+        # self.ui.tabWidget.setEnabled(False)  # optional — prevents switching tabs
+        # mid-process
 
     def enable_process_ui(self):
         """Re-enable processing controls after batch or PDF task is finished."""
@@ -394,12 +441,12 @@ class MainWindow(QMainWindow):
         )
 
     def start_pdf_extraction_core(
-            self,
-            filename: str,
-            add_header: bool,
-            on_progress: Callable[[int, int], None],
-            on_finished: Callable[[str, str, bool], None],
-            on_error: Callable[[str], None],
+        self,
+        filename: str,
+        add_header: bool,
+        on_progress: Callable[[int, int], None],
+        on_finished: Callable[[str, str, bool], None],
+        on_error: Callable[[str], None],
     ) -> None:
         """
         Core wiring for PDF extraction in a background QThread.
@@ -456,9 +503,11 @@ class MainWindow(QMainWindow):
         if self.ui.actionAutoReflow.isChecked():
             add_page_header = self.ui.actionAddPdfPageHeader.isChecked()
             compact = self.ui.actionCompactPdfText.isChecked()
-            text = reflow_cjk_paragraphs_core(text,
-                                              add_pdf_page_header=add_page_header,
-                                              compact=compact)
+            text = reflow_cjk_paragraphs_core(
+                text,
+                add_pdf_page_header=add_page_header,
+                compact=compact,
+            )
         # Put extracted text into tbSource (even if partially canceled)
         if text:
             self.ui.tbSource.setPlainText(text)
@@ -471,7 +520,9 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("❌ PDF loading cancelled: " + filename)
         else:
             self.statusBar().showMessage(
-                f"✅ PDF loaded{(' (Auto-Reflowed)' if self.ui.actionAutoReflow.isChecked() else '')}: " + filename)
+                f"✅ PDF loaded"
+                f"{(' (Auto-Reflowed)' if self.ui.actionAutoReflow.isChecked() else '')}: " + filename,
+            )
 
     @Slot(str)
     def _on_pdf_error(self, message: str) -> None:
@@ -563,7 +614,8 @@ class MainWindow(QMainWindow):
                 self.start_pdf_extraction(filename)
             else:
                 contents = self.extract_pdf_text(filename)
-                # Only update the editor + metadata here, but DO NOT override the status bar
+                # Only update the editor + metadata here, but DO NOT override the
+                # status bar
                 self.ui.tbSource.setPlainText(contents)
                 self.ui.tbSource.content_filename = filename
                 self.detect_source_text_info()
@@ -587,7 +639,8 @@ class MainWindow(QMainWindow):
         settings.setValue("editor/font", font.toString())
 
     def action_about_triggered(self):
-        # QMessageBox.about(self, "About", "OpenccPurepyGui version 1.0.0 (c) 2025 Laisuk")
+        # QMessageBox.about(self, "About", "OpenccPurepyGui version 1.0.0 (c) 2025
+        # Laisuk")
         self.show_about()
 
     def show_about(self) -> None:
@@ -608,7 +661,8 @@ class MainWindow(QMainWindow):
                 version=self.version,
                 author="Laisuk",
                 year="2026",
-                description="Open Chinese Simplified / Traditional Converter\nPowered by OpenCC Pure Python + Pdfium",
+                description="Open Chinese Simplified / Traditional Converter\nPowered "
+                            "by OpenCC Pure Python + Pdfium",
                 website_url="https://github.com/laisuk/OpenccPurepyGui",
                 license_url="https://opensource.org/licenses/MIT",
                 details=details,
@@ -618,7 +672,9 @@ class MainWindow(QMainWindow):
         dlg.exec()
 
     def tab_bar_changed(self, index: int) -> None:
-        self.ui.btnProcess.setEnabled(True) if index < 2 else self.ui.btnProcess.setEnabled(False)
+        self.ui.btnProcess.setEnabled(
+            True,
+        ) if index < 2 else self.ui.btnProcess.setEnabled(False)
         if index == 0:
             self.ui.btnOpenFile.setEnabled(True)
             self.ui.lblFilename.setVisible(True)
@@ -632,7 +688,9 @@ class MainWindow(QMainWindow):
             self.ui.cbSaveTarget.setEnabled(False)
 
     def update_char_count(self):
-        self.ui.lblCharCount.setText(f"[ {len(self.ui.tbSource.document().toPlainText()):,} chars ]")
+        self.ui.lblCharCount.setText(
+            f"[ {len(self.ui.tbSource.document().toPlainText()):,} chars ]",
+        )
 
     def detect_source_text_info(self):
         text = self.ui.tbSource.toPlainText()
@@ -695,16 +753,20 @@ class MainWindow(QMainWindow):
                 if last_page and total_pages:
                     # Normal: canceled after reading some pages
                     self.statusBar().showMessage(
-                        f"❌ PDF loading cancelled at page {last_page}/{total_pages} - {filename}."
+                        f"❌ PDF loading cancelled at page {last_page}/{total_pages} - "
+                        f"{filename}.",
                     )
                 elif text:
                     # Rare case: partial text but no progress callback fired
                     self.statusBar().showMessage(
-                        f"❌ PDF loading cancelled (partial text extracted). ({filename})"
+                        f"❌ PDF loading cancelled (partial text extracted). ("
+                        f"{filename})",
                     )
                 else:
                     # Canceled immediately before loading page 1
-                    self.statusBar().showMessage(f"❌ PDF loading cancelled - {filename}.")
+                    self.statusBar().showMessage(
+                        f"❌ PDF loading cancelled - {filename}.",
+                    )
             else:
                 # Not canceled
                 if not text:
@@ -794,7 +856,7 @@ class MainWindow(QMainWindow):
 
         if not src.strip():
             self.statusBar().showMessage(
-                "Source text is empty. Nothing to normalize."
+                "Source text is empty. Nothing to normalize.",
             )
             return
 
@@ -802,7 +864,7 @@ class MainWindow(QMainWindow):
 
         if result == src:
             self.statusBar().showMessage(
-                "Normalization completed. No changes were needed."
+                "Normalization completed. No changes were needed.",
             )
             return
 
@@ -820,7 +882,7 @@ class MainWindow(QMainWindow):
 
         if not src.strip():
             self.statusBar().showMessage(
-                "Destination text is empty. Nothing to fallback."
+                "Destination text is empty. Nothing to fallback.",
             )
             return
 
@@ -828,7 +890,7 @@ class MainWindow(QMainWindow):
 
         if result == src:
             self.statusBar().showMessage(
-                "DeTofu fallback completed. No changes were needed."
+                "DeTofu fallback completed. No changes were needed.",
             )
             return
 
@@ -1013,7 +1075,10 @@ class MainWindow(QMainWindow):
         cursor = self.ui.tbSource.textCursor()
         has_selection = cursor.hasSelection()
 
-        input_text = cursor.selectedText() if has_selection else self.ui.tbSource.document().toPlainText()
+        input_text = (
+            cursor.selectedText() if has_selection else self.ui.tbSource.document()
+            .toPlainText()
+        )
         if not input_text:
             self.ui.statusbar.showMessage("Nothing to convert: Empty content.")
             return
@@ -1030,13 +1095,13 @@ class MainWindow(QMainWindow):
         else:
             if "Non" not in self.ui.lblSourceCode.text():
                 self.ui.lblDestinationCode.setText(
-                    "zh-Hant (繁体)" if self.ui.rbS2t.isChecked() else "zh-Hans (简体)"
+                    "zh-Hant (繁体)" if self.ui.rbS2t.isChecked() else "zh-Hans (简体)",
                 )
             else:
                 self.ui.lblDestinationCode.setText(self.ui.lblSourceCode.text())
 
         self.ui.statusbar.showMessage(
-            f"Process completed in {elapsed_ms:.1f} ms ( {config} )"
+            f"Process completed in {elapsed_ms:.1f} ms ( {config} )",
         )
 
     def batch_process(self, config: str, is_punctuation: bool) -> None:
@@ -1056,7 +1121,7 @@ class MainWindow(QMainWindow):
                 "Invalid output directory.",
             )
             msg.setInformativeText(
-                "Output directory:\n" + out_dir + "\nnot found."
+                "Output directory:\n" + out_dir + "\nnot found.",
             )
             msg.exec()
             self.ui.lineEditDir.setFocus()
@@ -1109,8 +1174,12 @@ class MainWindow(QMainWindow):
 
         # Cleanup
         self._batch_worker.finished.connect(self._batch_thread.quit)
-        self._batch_thread.finished.connect(self._batch_worker.deleteLater)  # type: ignore
-        self._batch_thread.finished.connect(self._on_batch_thread_finished)  # type: ignore
+        self._batch_thread.finished.connect(
+            self._batch_worker.deleteLater,
+        )  # type: ignore
+        self._batch_thread.finished.connect(
+            self._on_batch_thread_finished,
+        )  # type: ignore
 
         self._batch_thread.start()
 
@@ -1120,7 +1189,8 @@ class MainWindow(QMainWindow):
             self,
             "Save Text File",
             f"{target}.txt",
-            "Text File (*.txt);;All Files (*.*)")
+            "Text File (*.txt);;All Files (*.*)",
+        )
 
         if not filename[0]:
             return
@@ -1140,7 +1210,7 @@ class MainWindow(QMainWindow):
             "Text Files (*.txt *.md);;"
             "Office Files (*.docx *.xlsx *.pptx *.odt *.ods *.odp *.epub);;"
             "PDF Files (*.pdf);;"
-            "All Files (*.*)"
+            "All Files (*.*)",
         )
         if files:
             self.display_file_list(files)
@@ -1212,7 +1282,8 @@ class MainWindow(QMainWindow):
                 )
                 self.ui.statusbar.showMessage(f"{label}: {file_path}")
             except UnicodeError:
-                contents = "❌ Not a valid text file"  # Already initialized, but good to explicitly handle for clarity
+                contents = "❌ Not a valid text file"  # Already initialized, but good
+                # to explicitly handle for clarity
                 self.ui.statusbar.showMessage(f"{file_path}: Not a valid text file.")
             except FileNotFoundError:  # Add this to handle non-existent files
                 contents = "❌ File not found"
@@ -1298,7 +1369,7 @@ class MainWindow(QMainWindow):
                 or is_epub(filename)
         ):
             self.statusBar().showMessage(
-                "Encoding selection is only available for plain text files."
+                "Encoding selection is only available for plain text files.",
             )
             return
 
@@ -1336,13 +1407,15 @@ class MainWindow(QMainWindow):
             group.addAction(action)
 
             action.triggered.connect(
-                lambda _checked=False, enc=encoding: self._reload_current_text_file(enc)
+                lambda _checked=False, enc=encoding: self._reload_current_text_file(
+                    enc,
+                ),
             )
 
         self._encoding_menu = menu
 
         pos = self.ui.lblFilename.mapToGlobal(
-            self.ui.lblFilename.rect().bottomLeft()
+            self.ui.lblFilename.rect().bottomLeft(),
         )
         menu.popup(pos)
 
@@ -1365,7 +1438,7 @@ class MainWindow(QMainWindow):
 
         except (OSError, UnicodeError) as ex:
             self.statusBar().showMessage(
-                f"Failed to reload file: {ex}"
+                f"Failed to reload file: {ex}",
             )
 
     def _reload_current_text_file(self, encoding: str) -> None:
@@ -1387,7 +1460,7 @@ class MainWindow(QMainWindow):
             self._load_text_to_editor(filename, contents)
 
             self.statusBar().showMessage(
-                f"Reloaded as {encoding}: {filename}"
+                f"Reloaded as {encoding}: {filename}",
             )
 
         except (OSError, UnicodeError, LookupError) as ex:

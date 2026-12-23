@@ -49,11 +49,11 @@ def _zip_has(zf: ZipFile, name: str) -> bool:
 # =============================================================================
 
 def extract_epub_all_text(
-        epub_path: str,
-        *,
-        include_part_headings: bool = False,
-        normalize_newlines: bool = True,
-        skip_nav_documents: bool = True,
+    epub_path: str,
+    *,
+    include_part_headings: bool = False,
+    normalize_newlines: bool = True,
+    skip_nav_documents: bool = True,
 ) -> str:
     """
     C# EpubHelper.ExtractEpubAllText equivalent.
@@ -93,7 +93,9 @@ def extract_epub_all_text(
                 _extract_xhtml_text(entry, output)
 
             output.flush_space()
-            output.newlines(2 - output.trailing_newlines if output.chapter_started else 1)
+            output.newlines(
+                2 - output.trailing_newlines if output.chapter_started else 1,
+            )
 
     # XML line endings and XHTML whitespace are normalized during parsing.
     return output.buffer.getvalue()

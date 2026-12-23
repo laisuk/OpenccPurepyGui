@@ -45,7 +45,8 @@ DIALOG_OPEN_TO_CLOSE: Dict[str, str] = {
     "﹃": "﹄",
 }
 
-DIALOG_CLOSE_TO_OPEN: Dict[str, str] = {close: open_ for open_, close in DIALOG_OPEN_TO_CLOSE.items()}
+DIALOG_CLOSE_TO_OPEN: Dict[str, str] = {close: open_ for open_, close in
+    DIALOG_OPEN_TO_CLOSE.items()}
 
 DIALOG_OPENERS: tuple[str, ...] = tuple(DIALOG_OPEN_TO_CLOSE.keys())
 DIALOG_CLOSERS: tuple[str, ...] = tuple(DIALOG_CLOSE_TO_OPEN.keys())
@@ -111,7 +112,8 @@ BRACKET_PAIRS: tuple[tuple[str, str], ...] = (
 )
 
 _BRACKET_OPEN_TO_CLOSE: dict[str, str] = dict(BRACKET_PAIRS)
-_BRACKET_CLOSE_TO_OPEN: dict[str, str] = {close: open_ for open_, close in BRACKET_PAIRS}
+_BRACKET_CLOSE_TO_OPEN: dict[str, str] = {close: open_ for open_, close in
+    BRACKET_PAIRS}
 _BRACKET_OPEN_SET: set[str] = set(_BRACKET_OPEN_TO_CLOSE.keys())
 _BRACKET_CLOSE_SET: set[str] = set(_BRACKET_CLOSE_TO_OPEN.keys())
 
@@ -134,7 +136,8 @@ def try_get_matching_closer(open_ch: str) -> Optional[str]:
 
 def is_wrapped_by_matching_bracket(s: str, last_non_ws: str, min_len: int) -> bool:
     """
-    True if string starts with an opening bracket and ends (at last_non_ws) with its matching closer.
+    True if string starts with an opening bracket and ends (at last_non_ws) with its
+    matching closer.
 
     Notes
     -----

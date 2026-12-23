@@ -95,7 +95,7 @@ def load_pdfium() -> ctypes.CDLL:
         raise RuntimeError(
             f"PDFium native library missing: {lib_path}\n"
             f"Expected platform folder: {platform_folder}\n"
-            f"module_dir={_module_dir()}"
+            f"module_dir={_module_dir()}",
         )
 
     try:

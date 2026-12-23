@@ -8,7 +8,18 @@ from PySide6.QtWidgets import QPlainTextEdit, QListWidget, QAbstractItemView, QW
 RECURSIVE_FOLDERS = True
 # Optional: restrict types (None = accept all files)
 # ACCEPT_EXTENSIONS = None
-ACCEPT_EXTENSIONS = {".txt", ".md", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".epub", ".pdf"}
+ACCEPT_EXTENSIONS = {
+    ".txt",
+    ".md",
+    ".docx",
+    ".xlsx",
+    ".pptx",
+    ".odt",
+    ".ods",
+    ".odp",
+    ".epub",
+    ".pdf",
+}
 
 
 class _LineNumberArea(QWidget):
@@ -50,7 +61,9 @@ class TextEditWidget(QPlainTextEdit):
     def _line_number_width(self):
         if not self._line_numbers_visible:
             return 0
-        return 8 + self.fontMetrics().horizontalAdvance("9") * len(str(max(1, self.blockCount())))
+        return 8 + self.fontMetrics().horizontalAdvance("9") * len(
+            str(max(1, self.blockCount())),
+        )
 
     def _update_line_number_width(self, *_):
         self.setViewportMargins(self._line_number_width(), 0, 0, 0)
@@ -59,8 +72,10 @@ class TextEditWidget(QPlainTextEdit):
 
     def _update_line_number_geometry(self):
         rect = self.contentsRect()
-        self._line_number_area.setGeometry(rect.left(), rect.top(),
-                                           self._line_number_width(), rect.height())
+        self._line_number_area.setGeometry(
+            rect.left(), rect.top(),
+            self._line_number_width(), rect.height(),
+        )
 
     def _update_line_number_area(self, rect, dy):
         if not self._line_numbers_visible:
@@ -68,7 +83,12 @@ class TextEditWidget(QPlainTextEdit):
         if dy:
             self._line_number_area.scroll(0, dy)
         else:
-            self._line_number_area.update(0, rect.y(), self._line_number_area.width(), rect.height())
+            self._line_number_area.update(
+                0,
+                rect.y(),
+                self._line_number_area.width(),
+                rect.height(),
+            )
         if rect.contains(self.viewport().rect()):
             self._update_line_number_width()
 
@@ -79,7 +99,8 @@ class TextEditWidget(QPlainTextEdit):
     def changeEvent(self, event):
         super().changeEvent(event)
         if hasattr(self, "_line_number_area") and event.type() in (
-                QEvent.Type.FontChange, QEvent.Type.StyleChange):
+                QEvent.Type.FontChange, QEvent.Type.StyleChange,
+        ):
             self._update_line_number_width()
 
     def _paint_line_numbers(self, event):
@@ -89,15 +110,19 @@ class TextEditWidget(QPlainTextEdit):
         painter.setFont(self.font())
         block = self.firstVisibleBlock()
         while block.isValid():
-            top = self.blockBoundingGeometry(block).translated(self.contentOffset()).top()
+            top = (
+                self.blockBoundingGeometry(block).translated(self.contentOffset()).top()
+            )
             if top > event.rect().bottom():
                 break
             bottom = top + self.blockBoundingRect(block).height()
             if block.isVisible() and bottom >= event.rect().top():
-                painter.drawText(0, round(top), self._line_number_area.width() - 4,
-                                 self.fontMetrics().height(),
-                                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                                 str(block.blockNumber() + 1))
+                painter.drawText(
+                    0, round(top), self._line_number_area.width() - 4,
+                    self.fontMetrics().height(),
+                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                    str(block.blockNumber() + 1),
+                )
             block = block.next()
         painter.end()
 

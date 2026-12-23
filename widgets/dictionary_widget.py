@@ -25,29 +25,41 @@ class DictionaryWidget(QWidget):
         header.addStretch()
         self.status = QLabel("Default dictionary")
         self.status.setObjectName("dictionaryStatus")
-        self.status.setStyleSheet("""
-            QLabel#dictionaryStatus {
-                color: #0F6CBD;
-                background-color: rgba(15, 108, 189, 20);
-                border: 1px solid #0F6CBD;
-                border-radius: 12px;
-                padding: 4px 12px;
-                font-weight: 600;
-            }
-        """)
+        self.status.setStyleSheet(
+            """
+                        QLabel#dictionaryStatus {
+                            color: #0F6CBD;
+                            background-color: rgba(15, 108, 189, 20);
+                            border: 1px solid #0F6CBD;
+                            border-radius: 12px;
+                            padding: 4px 12px;
+                            font-weight: 600;
+                        }
+                    """,
+        )
         header.addWidget(self.status)
         layout.addLayout(header)
         hint = QLabel(
-            "Append merges mappings into a slot; Override replaces its mappings. Rows apply in order.\n"
-            "Use UTF-8 text with source and target separated by a TAB; the first target is used.\n"
-            "Applying with no configured dictionary files restores the default base dictionary."
+            "Append merges mappings into a slot; Override replaces its mappings. Rows "
+            "apply in order.\n"
+            "Use UTF-8 text with source and target separated by a TAB; the first "
+            "target is used.\n"
+            "Applying with no configured dictionary files restores the default base "
+            "dictionary.",
         )
         hint.setWordWrap(True)
         layout.addWidget(hint)
         self.table = QTableWidget(0, 4)
         self.table.setObjectName("dictionaryRows")
-        self.table.setStyleSheet("QTableWidget#dictionaryRows { border: 2px solid #B0B0B0; }")
-        self.table.setHorizontalHeaderLabels(["Slot", "Mode", "Dictionary file", "Remove"])
+        self.table.setStyleSheet(
+            "QTableWidget#dictionaryRows { border: 2px solid #B0B0B0; }",
+        )
+        self.table.setHorizontalHeaderLabels([
+            "Slot",
+            "Mode",
+            "Dictionary file",
+            "Remove",
+        ])
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
@@ -126,7 +138,10 @@ class DictionaryWidget(QWidget):
 
     def _browse(self, path_edit):
         path, _ = QFileDialog.getOpenFileName(
-            self, "Select dictionary", path_edit.text(), "Dictionary text (*.txt);;All files (*)"
+            self,
+            "Select dictionary",
+            path_edit.text(),
+            "Dictionary text (*.txt);;All files (*)",
         )
         if path:
             path_edit.setText(path)
@@ -152,7 +167,11 @@ class DictionaryWidget(QWidget):
             assert isinstance(path, QLineEdit)
             mode_value = mode.currentData()
             assert isinstance(mode_value, str)
-            rows.append({"slot": slot.currentText(), "mode": mode_value, "path": path.text()})
+            rows.append({
+                "slot": slot.currentText(),
+                "mode": mode_value,
+                "path": path.text(),
+            })
         return rows
 
     def save_rows(self, *_):
@@ -166,7 +185,9 @@ class DictionaryWidget(QWidget):
         settings.endArray()
 
     def set_active_count(self, count):
-        self.status.setText(f"Custom dictionary ({count} slots)" if count else "Default dictionary")
+        self.status.setText(
+            f"Custom dictionary ({count} slots)" if count else "Default dictionary",
+        )
 
     def set_apply_enabled(self, enabled):
         self.apply_button.setEnabled(enabled)

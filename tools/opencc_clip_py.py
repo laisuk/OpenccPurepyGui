@@ -25,25 +25,26 @@ RESET = "\033[0m"
 CONFIGS: List[str] = [
     "s2t", "t2s", "s2tw", "tw2s", "s2twp", "tw2sp", "s2hk", "hk2s", "s2hkp", "hk2sp",
     "t2tw", "tw2t", "t2twp", "tw2tp", "t2hk", "t2hkp", "hk2t", "hk2tp", "t2jp", "jp2t",
-    "auto"
+    "auto",
 ]
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="opencc-clip-py",
-        description="OpenCC clipboard converter (reads from clipboard, converts, writes back)."
+        description="OpenCC clipboard converter (reads from clipboard, converts, "
+                    "writes back).",
     )
     parser.add_argument(
         "-c", "--config",
         default="auto",
         choices=CONFIGS,
-        help="OpenCC config (default: auto)"
+        help="OpenCC config (default: auto)",
     )
     parser.add_argument(
         "-p", "--punct",
         action="store_true",
-        help="Also convert punctuation"
+        help="Also convert punctuation",
     )
     # if no args given, argparse still returns defaults → matches requested behavior
     return parser.parse_args()
@@ -100,8 +101,14 @@ def main() -> None:
     etc = "..." if len(input_text) > 200 else ""
 
     print(f"Config: {BLUE}{config}{auto_detect}, {punctuation}{RESET}")
-    print(f"{GREEN}== Clipboard Input text ({display_input_code}) =={YELLOW}\n{display_input}{etc}\n")
-    print(f"{GREEN}== Clipboard Set Text ({display_output_code}) =={YELLOW}\n{display_output}{etc}{RESET}")
+    print(
+        f"{GREEN}== Clipboard Input text ({display_input_code}) "
+        f"=={YELLOW}\n{display_input}{etc}\n",
+    )
+    print(
+        f"{GREEN}== Clipboard Set Text ({display_output_code}) =={YELLOW}\n"
+        f"{display_output}{etc}{RESET}",
+    )
     print(f"{BLUE}(Total {len(output_text):,} chars converted){RESET}")
 
     # Write back to clipboard

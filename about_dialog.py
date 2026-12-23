@@ -32,7 +32,12 @@ class AboutInfo:
 
 
 class AboutDialog(QDialog):
-    def __init__(self, info: AboutInfo, parent=None, icon: Optional[QIcon] = None) -> None:
+    def __init__(
+        self,
+        info: AboutInfo,
+        parent=None,
+        icon: Optional[QIcon] = None,
+    ) -> None:
         super().__init__(parent)
         self._info = info
 
@@ -71,7 +76,7 @@ class AboutDialog(QDialog):
         title_box.addWidget(title)
 
         subtitle = QLabel(
-            f"<b>Version {info.version}</b>  •  © {info.year} {info.author}"
+            f"<b>Version {info.version}</b>  •  © {info.year} {info.author}",
         )
         subtitle.setTextFormat(Qt.TextFormat.RichText)
         subtitle.setObjectName("AboutSubtitle")
@@ -131,12 +136,14 @@ class AboutDialog(QDialog):
             </div>
             """
 
-        browser.setHtml(f"""
+        browser.setHtml(
+            f"""
         <div style="line-height:1.35;">
           <div>{links_line}</div>
           {details_html}
         </div>
-        """.strip())
+        """.strip(),
+        )
         root.addWidget(browser)
 
         # --- Buttons (Copy Info + OK)
@@ -174,18 +181,20 @@ class AboutDialog(QDialog):
 
     def _apply_styles(self) -> None:
         # Lightweight, modern-ish styling without fighting OS theme too much
-        self.setStyleSheet("""
-        QLabel#AboutTitle {
-            font-size: 18px;
-            font-weight: 700;
-        }
-        QLabel#AboutSubtitle {
-            color: palette(window-text);
-        }
-        QLabel#AboutDesc {
-            color: palette(window-text);
-        }
-        QTextBrowser#AboutBrowser {
-            color: palette(text);
-        }
-        """)
+        self.setStyleSheet(
+            """
+                    QLabel#AboutTitle {
+                        font-size: 18px;
+                        font-weight: 700;
+                    }
+                    QLabel#AboutSubtitle {
+                        color: palette(window-text);
+                    }
+                    QLabel#AboutDesc {
+                        color: palette(window-text);
+                    }
+                    QTextBrowser#AboutBrowser {
+                        color: palette(text);
+                    }
+                    """,
+        )

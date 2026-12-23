@@ -17,10 +17,10 @@ class PdfExtractWorker(QObject):
     error = Signal(str)  # error message
 
     def __init__(
-            self,
-            filename: str,
-            add_pdf_page_header: bool,
-            parent: Optional[QObject] = None,
+        self,
+        filename: str,
+        add_pdf_page_header: bool,
+        parent: Optional[QObject] = None,
     ) -> None:
         super().__init__(parent)
         self._filename = filename

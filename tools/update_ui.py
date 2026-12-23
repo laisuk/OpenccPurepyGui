@@ -59,13 +59,13 @@ def main():
     update_if_newer(
         project_root / "form.ui",
         project_root / "ui_form.py",
-        ["pyside6-uic", "form.ui", "-o", "ui_form.py"]
+        ["pyside6-uic", "form.ui", "-o", "ui_form.py"],
     )
 
     update_if_newer(
         project_root / "resource.qrc",
         project_root / "resource_rc.py",
-        ["pyside6-rcc", "resource.qrc", "-o", "resource_rc.py"]
+        ["pyside6-rcc", "resource.qrc", "-o", "resource_rc.py"],
     )
 
 

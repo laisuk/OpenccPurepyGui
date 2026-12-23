@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Optional, Tuple
 
+
 # =============================================================================
 # Whitespace / tail inspection helpers
 # =============================================================================
@@ -46,7 +47,8 @@ def find_last_non_whitespace_index(s: str) -> Optional[int]:
 
 def find_prev_non_whitespace_index(s: str, end_exclusive: int) -> Optional[int]:
     """
-    Return the index of the previous non-whitespace char strictly before end_exclusive, or None.
+    Return the index of the previous non-whitespace char strictly before
+    end_exclusive, or None.
 
     end_exclusive is a Python string index (like slicing).
     """

@@ -65,7 +65,8 @@ from typing import List, Optional, Sequence, Tuple
 
 TITLE_HEADING_REGEX = re.compile(
     r"^(?!.*[,，])(?=.{0,50}$)"
-    r".{0,10}?(前言|序章|终章|尾声|后记|番外.{0,15}?|尾聲|後記|第.{0,5}?([章节部卷節回][^分合的])|[卷章][一二三四五六七八九十](?:$|.{0,20}?))"
+    r".{0,10}?(前言|序章|终章|尾声|后记|番外.{0,15}?|尾聲|後記|第.{0,5}?([章节部卷節回][^分合的])|[卷章]["
+    r"一二三四五六七八九十](?:$|.{0,20}?))",
 )
 
 METADATA_SEPARATORS = ("：", ":", "　", "·", "・")
@@ -666,7 +667,9 @@ def is_at_end_allowing_closers(s: str, index: int) -> bool:
     return True
 
 
-def last_two_non_whitespace_idx(s: str) -> Optional[Tuple[Tuple[int, str], Tuple[int, str]]]:
+def last_two_non_whitespace_idx(s: str) -> Optional[
+    Tuple[Tuple[int, str], Tuple[int, str]]
+]:
     """
     Returns ((last_i,last),(prev_i,prev)) in Python string indices.
     Equivalent role to Rust's last_two_non_whitespace_idx (byte indices there).
@@ -771,10 +774,10 @@ def ends_with_cjk_bracket_boundary(s: str) -> bool:
 # =============================================================================
 
 def reflow_cjk_paragraphs_core(
-        text: str,
-        *,
-        add_pdf_page_header: bool,
-        compact: bool,
+    text: str,
+    *,
+    add_pdf_page_header: bool,
+    compact: bool,
 ) -> str:
     """
     Reflow extracted text into CJK-friendly paragraphs.
@@ -808,7 +811,8 @@ def reflow_cjk_paragraphs_core(
     # Hoist hot callables (outside loop, before `for raw_line in lines:`)
     append_seg = segments.append
     title_search = TITLE_HEADING_REGEX.search
-    # chapter_search = re.compile(r"([章节部卷節])[】》〗〕〉」』）]*$").search  # compile once if possible
+    # chapter_search = re.compile(r"([章节部卷節])[】》〗〕〉」』）]*$").search  # compile once if
+    # possible
 
     is_unclosed = dialog_state.is_unclosed
     d_reset = dialog_state.reset
@@ -851,11 +855,13 @@ def reflow_cjk_paragraphs_core(
         # 4) Empty line
         if not stripped:
             if (not add_pdf_page_header) and buffer:
-                # If dialog or brackets are unclosed, blank line is treated as soft wrap.
+                # If dialog or brackets are unclosed, blank line is treated as soft
+                # wrap.
                 if dialog_unclosed or buffer_has_unclosed_bracket:
                     continue
 
-                # LIGHT rule: only flush on blank line if buffer ends with STRONG sentence end.
+                # LIGHT rule: only flush on blank line if buffer ends with STRONG
+                # sentence end.
                 last_ch = last_non_whitespace(buffer)
                 if (last_ch is None) or (not is_strong_sentence_end(last_ch)):
                     continue
@@ -897,9 +903,9 @@ def reflow_cjk_paragraphs_core(
         if is_short_heading:
             is_all_cjk = is_all_cjk_ignoring_ws(stripped)
             current_looks_like_cont_marker = (
-                    is_all_cjk
-                    or ends_with_colon_like(stripped)
-                    or ends_with_allowed_postfix_closer(stripped)
+                is_all_cjk
+                or ends_with_colon_like(stripped)
+                or ends_with_allowed_postfix_closer(stripped)
             )
 
             if not buffer:
@@ -914,7 +920,8 @@ def reflow_cjk_paragraphs_core(
                     last = bt[-1]
                     if is_comma_like(last):
                         split_as_heading = False
-                    elif current_looks_like_cont_marker and (not is_clause_or_end_punct(last)):
+                    elif current_looks_like_cont_marker and (
+                    not is_clause_or_end_punct(last)):
                         split_as_heading = False
                     else:
                         split_as_heading = True
@@ -942,12 +949,12 @@ def reflow_cjk_paragraphs_core(
 
         last = last_non_whitespace(stripped)
         stripped_ends_with_strong_sentence_end = (
-                last is not None and is_strong_sentence_end(last)
+            last is not None and is_strong_sentence_end(last)
         )
         stripped_is_complete_standalone = (
-                stripped_ends_with_strong_sentence_end
-                or ends_with_colon_like(stripped)
-                or ends_with_ellipsis(stripped)
+            stripped_ends_with_strong_sentence_end
+            or ends_with_colon_like(stripped)
+            or ends_with_ellipsis(stripped)
         )
 
         # 9a) Dialog/list start, unfinished dialog/list.
@@ -969,7 +976,8 @@ def reflow_cjk_paragraphs_core(
                 continue
 
             # 9a-1) Complete single-line simple list.
-            # Flush previous buffer first, then emit this simple list as its own paragraph.
+            # Flush previous buffer first, then emit this simple list as its own
+            # paragraph.
             if (
                     current_is_list_start
                     and stripped_is_complete_standalone
@@ -995,13 +1003,13 @@ def reflow_cjk_paragraphs_core(
 
                     should_flush_prev = (
                         # Consecutive simple list items: previous item ends here.
-                            (current_is_list_start and begins_with_simple_list_starter(tb))
-                            or (
-                                    not dialog_unclosed and
-                                    not buffer_has_unclosed_bracket and
-                                    not is_comma_like(last) and
-                                    not is_cjk(last)
-                            )
+                        (current_is_list_start and begins_with_simple_list_starter(tb))
+                        or (
+                                not dialog_unclosed and
+                                not buffer_has_unclosed_bracket and
+                                not is_comma_like(last) and
+                                not is_cjk(last)
+                        )
                     )
 
             if should_flush_prev:
@@ -1050,8 +1058,8 @@ def reflow_cjk_paragraphs_core(
                 prev_ch = last_non_whitespace(buffer)
 
             punct_before_closer_is_strong = (
-                    prev_ch is not None
-                    and is_clause_or_end_punct(prev_ch)
+                prev_ch is not None
+                and is_clause_or_end_punct(prev_ch)
             )
 
             buffer_has_bracket_issue = buffer_has_unclosed_bracket
@@ -1083,7 +1091,8 @@ def reflow_cjk_paragraphs_core(
             continue
 
         # 8a) Strong sentence boundary (handles 。！？, OCR . / :, “.”)
-        if (not dialog_unclosed) and (not buffer_has_unclosed_bracket) and ends_with_sentence_boundary(buffer):
+        if (not dialog_unclosed) and (
+        not buffer_has_unclosed_bracket) and ends_with_sentence_boundary(buffer):
             append_seg(buffer)
             buffer = stripped
             d_reset()

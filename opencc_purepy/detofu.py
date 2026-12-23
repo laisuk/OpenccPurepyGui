@@ -5,8 +5,8 @@ from enum import IntEnum
 from pathlib import Path
 from typing import Dict, Iterable, Iterator, Mapping, Optional, Tuple, Union
 
-
 DeTofuPairs = Union[Mapping[str, str], Iterable[Tuple[str, str]]]
+
 
 class DeTofuLevel(IntEnum):
     """Minimum CJK Unified Ideographs extension to replace."""

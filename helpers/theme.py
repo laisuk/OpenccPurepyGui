@@ -43,12 +43,18 @@ def explicit_palette(dark: bool) -> QPalette:
             palette.setColor(role, QColor(pair[0 if dark else 1]))
     disabled = QPalette.ColorGroup.Disabled
     for name in ('WindowText', 'Text', 'ButtonText', 'PlaceholderText'):
-        palette.setColor(disabled, getattr(QPalette.ColorRole, name),
-                         QColor('#aaaaaa' if dark else '#666666'))
-    palette.setColor(disabled, QPalette.ColorRole.Highlight,
-                     QColor('#505050' if dark else '#d0d0d0'))
-    palette.setColor(disabled, QPalette.ColorRole.HighlightedText,
-                     QColor('#eeeeee' if dark else '#202020'))
+        palette.setColor(
+            disabled, getattr(QPalette.ColorRole, name),
+            QColor('#aaaaaa' if dark else '#666666'),
+        )
+    palette.setColor(
+        disabled, QPalette.ColorRole.Highlight,
+        QColor('#505050' if dark else '#d0d0d0'),
+    )
+    palette.setColor(
+        disabled, QPalette.ColorRole.HighlightedText,
+        QColor('#eeeeee' if dark else '#202020'),
+    )
     return palette
 
 
@@ -63,7 +69,7 @@ class Theme(QObject):
         hints = app.styleHints()
         if hasattr(hints, 'colorSchemeChanged'):
             hints.colorSchemeChanged.connect(
-                self._system_scheme_changed, Qt.ConnectionType.QueuedConnection
+                self._system_scheme_changed, Qt.ConnectionType.QueuedConnection,
             )
         self.apply(QSettings().value('theme/themeMode', 0))
 
@@ -96,7 +102,7 @@ class Theme(QObject):
         else:
             if hasattr(hints, 'setColorScheme'):
                 hints.setColorScheme(
-                    Qt.ColorScheme.Dark if self.mode == 2 else Qt.ColorScheme.Light
+                    Qt.ColorScheme.Dark if self.mode == 2 else Qt.ColorScheme.Light,
                 )
             self.app.setPalette(explicit_palette(self.mode == 2))
         self._refresh_stylesheets()

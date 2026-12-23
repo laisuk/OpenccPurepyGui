@@ -54,10 +54,10 @@ def sanitize_invisible(text: str) -> str:
 # ---------------------------------------------------------------------------
 
 def extract_pdf_text_core(
-        filename: str,
-        add_pdf_page_header: bool = False,
-        on_progress: Optional["ProgressCallback"] = None,
-        is_cancelled: Optional["CancelCallback"] = None,
+    filename: str,
+    add_pdf_page_header: bool = False,
+    on_progress: Optional["ProgressCallback"] = None,
+    is_cancelled: Optional["CancelCallback"] = None,
 ) -> str:
     """
     Core PDF extraction using Pdfium (ctypes backend).

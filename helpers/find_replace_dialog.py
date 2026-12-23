@@ -6,7 +6,7 @@ from PySide6.QtGui import QColor, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (
     QCheckBox, QDialog, QHBoxLayout, QLabel, QLineEdit,
     QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
-    QTextEdit
+    QTextEdit,
 )
 from typing import Any, cast
 # noinspection PyPackageRequirements
@@ -89,18 +89,22 @@ class FindReplaceDialog(QDialog):
 
         settings = QSettings()
         self.match_case.setChecked(
-            cast(bool, settings.value("findReplace/matchCase", False, type=bool))
+            cast(bool, settings.value("findReplace/matchCase", False, type=bool)),
         )
         self.whole_words.setChecked(
-            cast(bool, settings.value("findReplace/wholeWords", False, type=bool))
+            cast(bool, settings.value("findReplace/wholeWords", False, type=bool)),
         )
         self.regex.setChecked(
-            cast(bool, settings.value("findReplace/regex", False, type=bool))
+            cast(bool, settings.value("findReplace/regex", False, type=bool)),
         )
         self.replace_row.hide()
 
     def _update_selection_style(self, active: bool) -> None:
-        target = self.editor if active and self.editor is not None and isValid(self.editor) else None
+        target = (
+            self.editor if active and self.editor is not None and isValid(
+                self.editor,
+            ) else None
+        )
         if self._styled_editor is target:
             return
         if self._styled_editor is not None and isValid(self._styled_editor):
@@ -113,9 +117,12 @@ class FindReplaceDialog(QDialog):
             # Widget stylesheets may use bare declarations instead of rules.
             if stylesheet and '{' not in stylesheet:
                 stylesheet = f'QPlainTextEdit {{ {stylesheet} }}'
-            target.setStyleSheet(stylesheet + (
-                '\nQPlainTextEdit { selection-background-color: #B3D7FF; selection-color: #000000; }'
-            ))
+            target.setStyleSheet(
+                stylesheet + (
+                    '\nQPlainTextEdit { selection-background-color: #B3D7FF; '
+                    'selection-color: #000000; }'
+                ),
+            )
 
     def event(self, event: QEvent) -> bool:
         # Qt can deliver events while QDialog.__init__ is still running.
@@ -173,7 +180,7 @@ class FindReplaceDialog(QDialog):
     def update_title(self) -> None:
         target = self.tr(
             "Source" if self.editor.objectName() == "tbSource"
-            else "Destination"
+            else "Destination",
         )
         self.setWindowTitle(f"{self.tr('Find / Replace')} - {target}")
 
@@ -184,8 +191,10 @@ class FindReplaceDialog(QDialog):
         cursor = self.editor.textCursor()
         if cursor.hasSelection():
             selected = cursor.selectedText()
-            if '\u2029' not in selected and '\n' not in selected and len(selected) <= 200:
-                self.find_edit.setText(selected)
+            if '\u2029' not in selected and '\n' not in selected and len(
+                    selected,
+            ) <= 200:
+                    self.find_edit.setText(selected)
         self.show()
         self.raise_()
         self.activateWindow()
@@ -207,11 +216,14 @@ class FindReplaceDialog(QDialog):
     def _expression(self) -> QRegularExpression:
         expression = QRegularExpression(self.find_edit.text())
         if not self.match_case.isChecked():
-            expression.setPatternOptions(QRegularExpression.PatternOption.CaseInsensitiveOption)
+            expression.setPatternOptions(
+                QRegularExpression.PatternOption.CaseInsensitiveOption,
+            )
         return expression
 
     def _valid_query(self) -> bool:
-        return bool(self.find_edit.text()) and (not self.regex.isChecked() or self._expression().isValid())
+        return bool(self.find_edit.text()) and (
+                    not self.regex.isChecked() or self._expression().isValid())
 
     def _search(self, start: QTextCursor, backward: bool = False) -> QTextCursor:
         if self.editor is None or not self._valid_query():
@@ -228,8 +240,10 @@ class FindReplaceDialog(QDialog):
         start = QTextCursor(self.editor.document())
         start.setPosition(current.selectionStart())
         found = self._search(start)
-        return (not found.isNull() and found.selectionStart() == current.selectionStart()
-                and found.selectionEnd() == current.selectionEnd())
+        return (
+                    not found.isNull() and found.selectionStart() ==
+                    current.selectionStart()
+                    and found.selectionEnd() == current.selectionEnd())
 
     def _next_nonempty_match(self, scan: QTextCursor) -> QTextCursor:
         while True:
@@ -251,7 +265,10 @@ class FindReplaceDialog(QDialog):
         found = self._search(start, backward)
         if found.isNull():
             edge = QTextCursor(self.editor.document())
-            edge.movePosition(QTextCursor.MoveOperation.End if backward else QTextCursor.MoveOperation.Start)
+            edge.movePosition(
+                QTextCursor.MoveOperation.End if backward else
+                QTextCursor.MoveOperation.Start,
+            )
             found = self._search(edge, backward)
         if not found.isNull():
             self.editor.setTextCursor(found)
@@ -290,7 +307,8 @@ class FindReplaceDialog(QDialog):
                 start = found.selectionStart()
                 found.insertText(replacement)
                 replaced += 1
-                # QTextCursor positions are UTF-16 offsets, not Python code-point counts.
+                # QTextCursor positions are UTF-16 offsets, not Python code-point
+                # counts.
                 scan.setPosition(start + len(replacement.encode('utf-16-le')) // 2)
         finally:
             edit.endEditBlock()
@@ -335,7 +353,9 @@ class FindReplaceDialog(QDialog):
             self.editor.setExtraSelections([])
             self.counter.setText('0 matches')
             self.message.setText(
-                self._expression().errorString() if self.regex.isChecked() and self.find_edit.text() else '')
+                self._expression().errorString() if self.regex.isChecked() and
+                                                    self.find_edit.text() else '',
+            )
             return
 
         highlights = []
@@ -350,7 +370,8 @@ class FindReplaceDialog(QDialog):
                 break
             start, end = found.selectionStart(), found.selectionEnd()
             total += 1
-            if current.hasSelection() and start == current.selectionStart() and end == current.selectionEnd():
+            if (current.hasSelection() and start == current.selectionStart() and end
+                    == current.selectionEnd()):
                 current_index = total
             if len(highlights) < self.HIGHLIGHT_LIMIT:
                 selection = cast(Any, QTextEdit.ExtraSelection())
@@ -365,8 +386,10 @@ class FindReplaceDialog(QDialog):
             self.counter.setText(f'{current_index} of {total}')
         else:
             self.counter.setText(f'{total} matches')
-        self.message.setText(f'Highlighting the first {self.HIGHLIGHT_LIMIT} matches.'
-                             if total > self.HIGHLIGHT_LIMIT else '')
+        self.message.setText(
+            f'Highlighting the first {self.HIGHLIGHT_LIMIT} matches.'
+            if total > self.HIGHLIGHT_LIMIT else '',
+        )
 
     def _save_settings(self) -> None:
         settings = QSettings()
