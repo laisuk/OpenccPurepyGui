@@ -194,7 +194,7 @@ class FindReplaceDialog(QDialog):
             if '\u2029' not in selected and '\n' not in selected and len(
                     selected,
             ) <= 200:
-                    self.find_edit.setText(selected)
+                self.find_edit.setText(selected)
         self.show()
         self.raise_()
         self.activateWindow()
@@ -223,7 +223,7 @@ class FindReplaceDialog(QDialog):
 
     def _valid_query(self) -> bool:
         return bool(self.find_edit.text()) and (
-                    not self.regex.isChecked() or self._expression().isValid())
+                not self.regex.isChecked() or self._expression().isValid())
 
     def _search(self, start: QTextCursor, backward: bool = False) -> QTextCursor:
         if self.editor is None or not self._valid_query():
@@ -241,9 +241,9 @@ class FindReplaceDialog(QDialog):
         start.setPosition(current.selectionStart())
         found = self._search(start)
         return (
-                    not found.isNull() and found.selectionStart() ==
-                    current.selectionStart()
-                    and found.selectionEnd() == current.selectionEnd())
+                not found.isNull() and found.selectionStart() ==
+                current.selectionStart()
+                and found.selectionEnd() == current.selectionEnd())
 
     def _next_nonempty_match(self, scan: QTextCursor) -> QTextCursor:
         while True:
