@@ -21,10 +21,15 @@ class TestCjkEncodingDetector(unittest.TestCase):
         mixed = signatures + self.GB_PAIRS
         result = detect_cjk_encoding(mixed)
         self.assertEqual("gb18030", result.encoding)
-        self.assertEqual(detect_cjk_encoding(self.GB_PAIRS).confidence, result.confidence)
+        self.assertEqual(
+            detect_cjk_encoding(self.GB_PAIRS).confidence,
+            result.confidence,
+        )
         for suffix in ("ff", "81308030", "8431a530", "fe39fe39"):
             with self.subTest(suffix=suffix):
-                self.assertIsNone(detect_cjk_encoding(mixed + bytes.fromhex(suffix)).encoding)
+                self.assertIsNone(
+                    detect_cjk_encoding(mixed + bytes.fromhex(suffix)).encoding,
+                )
 
     def test_gb18030_distinguishes_clipped_sample_from_eof(self):
         limit = 128 * 1024
@@ -39,9 +44,17 @@ class TestCjkEncodingDetector(unittest.TestCase):
 
     def test_existing_legacy_encodings(self):
         fixtures = (
-            ("big5", "這是一個中文文件，文字內容包括常見的中國文字和標點符號。".encode("big5")),
+                    (
+                        "big5",
+                        "這是一個中文文件，文字內容包括常見的中國文字和標點符號。".encode("big5"),
+        ),
             ("gb18030", self.GB_PAIRS),
-            ("shift_jis", "これはひらがなの文章です。日本語の文字コードを判定します。".encode("shift_jis")),
+            (
+                "shift_jis",
+                "これはひらがなの文章です。日本語の文字コードを判定します。".encode(
+                    "shift_jis",
+                ),
+            ),
         )
         for encoding, data in fixtures:
             with self.subTest(encoding=encoding):
@@ -102,9 +115,17 @@ class TestCjkEncodingDetector(unittest.TestCase):
                 lead, remainder = divmod(pointer, 12600)
                 digit, remainder = divmod(remainder, 1260)
                 low_lead, low_digit = divmod(remainder, 10)
-                pair = bytes((lead + 0x81, digit + 0x30, low_lead + 0x81, low_digit + 0x30))
+                pair = bytes((
+                    lead + 0x81,
+                    digit + 0x30,
+                    low_lead + 0x81,
+                    low_digit + 0x30,
+                ))
                 data = self.GB_PAIRS + pair + self.GB_PAIRS
-                self.assertEqual("gb18030" if valid else None, detect_cjk_encoding(data).encoding)
+                self.assertEqual(
+                    "gb18030" if valid else None,
+                    detect_cjk_encoding(data).encoding,
+                )
 
     def test_unicode_detection_order(self):
         for encoding, bom in (
@@ -115,12 +136,27 @@ class TestCjkEncodingDetector(unittest.TestCase):
             with self.subTest(encoding=encoding):
                 codec = "utf-8" if encoding == "utf-8-sig" else encoding
                 result = detect_cjk_encoding(bom + "Hello 世界".encode(codec))
-                self.assertEqual((encoding, len(bom)), (result.encoding, result.bom_size))
+                self.assertEqual(
+                    (encoding, len(bom)),
+                    (result.encoding, result.bom_size),
+                )
         for encoding in ("ascii", "utf-16le", "utf-16be"):
-            self.assertEqual(encoding, detect_cjk_encoding("Hello!".encode(encoding)).encoding)
+            self.assertEqual(
+                encoding,
+                detect_cjk_encoding("Hello!".encode(encoding)).encoding,
+            )
         self.assertEqual("utf-8", detect_cjk_encoding("こんにちは🌍".encode()).encoding)
 
     def test_strict_utf8_rejects_malformed_and_incomplete_sequences(self):
-        for hex_data in ("80", "c080", "e08080", "eda080", "f0808080", "f4908080", "e381", "f09f8c"):
+        for hex_data in (
+                "80",
+                "c080",
+                "e08080",
+                "eda080",
+                "f0808080",
+                "f4908080",
+                "e381",
+                "f09f8c",
+        ):
             with self.subTest(hex_data=hex_data):
                 self.assertIsNone(_classify_utf8(bytes.fromhex(hex_data)))

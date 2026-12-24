@@ -19,47 +19,61 @@ class TestMultiprocessing(unittest.TestCase):
         cls.dictionaries = [(cls.mapping, 2)]
         cls.union = StarterUnion(cls.mapping, 2)
         cls.union.build_starter_index()
-        cls.legacy = SimpleNamespace(**{k: v for k, v in vars(cls.union).items()
-                                       if k != '_starter_lengths'})
+        cls.legacy = SimpleNamespace(
+            **{k: v for k, v in vars(cls.union).items()
+                if k != '_starter_lengths'},
+        )
         # Exactly 1,000,000 characters, with more than 1,000 ranges.
         cls.large = ('汉字' + 'x' * 997 + '，') * 1000
         cls.large += '，'
 
     def paths(self):
-        return [lambda text: self.cc.segment_replace(text, self.dictionaries, 2),
-                lambda text: self.cc.union_replace(text, self.union),
-                lambda text: self.cc.union_replace(text, self.legacy)]
+        return [
+            lambda text: self.cc.segment_replace(text, self.dictionaries, 2),
+            lambda text: self.cc.union_replace(text, self.union),
+            lambda text: self.cc.union_replace(text, self.legacy),
+        ]
 
     def test_serial_and_threshold_boundaries(self):
         for convert in self.paths():
             with patch.object(core, '_load_pool') as load:
-                for text in ('', '汉字', '汉字，汉', self.large[:999999],
-                             ('汉' * 999 + '，') * 1000, '汉' * 1000001):
+                for text in (
+                        '', '汉字', '汉字，汉', self.large[:999999],
+                        ('汉' * 999 + '，') * 1000, '汉' * 1000001,
+                ):
                     with self.subTest(length=len(text)):
                         self.assertEqual(convert(text), text.replace('汉', '漢'))
                 load.assert_not_called()
 
     def test_serial_fallbacks(self):
-        cases = [({}, {'return_value': 1}), ({}, {'return_value': None}),
-                 ({}, {'return_value': 0}),
-                 ({}, {'side_effect': NotImplementedError}),
-                 ({}, {'side_effect': OSError}),
-                 ({'platform': 'emscripten'}, {'side_effect': AssertionError}),
-                 ({'platform': 'wasi'}, {'side_effect': AssertionError})]
+        cases = [
+            ({}, {'return_value': 1}), ({}, {'return_value': None}),
+            ({}, {'return_value': 0}),
+            ({}, {'side_effect': NotImplementedError}),
+            ({}, {'side_effect': OSError}),
+            ({'platform': 'emscripten'}, {'side_effect': AssertionError}),
+            ({'platform': 'wasi'}, {'side_effect': AssertionError}),
+        ]
         for platform, cpu in cases:
-            with patch.object(core.sys, 'platform', platform.get('platform', 'win32')), \
+            with patch.object(core.sys, 'platform', platform.get('platform',
+                    'win32')), \
                     patch.object(core.os, 'cpu_count', **cpu), \
                     patch.object(core, '_load_pool') as load:
                 for convert in self.paths():
-                    self.assertEqual(convert(self.large), self.large.replace('汉', '漢'))
+                    self.assertEqual(
+                        convert(self.large),
+                        self.large.replace('汉', '漢'),
+                    )
                 load.assert_not_called()
 
     def test_lazy_import_and_missing_process_support(self):
         original = builtins.__import__
+
         def no_process(name, *args, **kwargs):
             if name == 'multiprocessing':
                 raise ModuleNotFoundError("No module named '_multiprocessing'")
             return original(name, *args, **kwargs)
+
         with patch('builtins.__import__', side_effect=no_process), \
                 patch.object(core.os, 'cpu_count', return_value=4):
             for convert in self.paths():
@@ -84,8 +98,10 @@ assert len(text) == 1200000
 assert cc.convert(text) == '漢字，' * 400000
 assert OpenCC('t2s').convert('漢字') == '汉字'
 """
-        subprocess.run([sys.executable, '-B', '-c', code], check=True,
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        subprocess.run(
+            [sys.executable, '-B', '-c', code], check=True,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
 
     def test_worker_count_cap(self):
         for count, expected in ((1, 1), (2, 2), (4, 4), (64, 4)):
@@ -110,7 +126,10 @@ assert OpenCC('t2s').convert('漢字') == '汉字'
                 with patch.object(core.os, 'cpu_count', return_value=2), \
                         patch('multiprocessing.Pool') as pool:
                     if worker_error:
-                        pool.return_value.__enter__.return_value.map.side_effect = RuntimeError('worker')
+                        pool.return_value.__enter__.return_value.map.side_effect = (
+                            RuntimeError(
+                            'worker',
+                            ))
                     else:
                         pool.side_effect = OSError('startup')
                     with self.assertRaises((RuntimeError, OSError)):

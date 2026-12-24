@@ -11,15 +11,21 @@ from opencc_purepy.starter_union import StarterUnion
 
 
 def legacy_union(union):
-    return SimpleNamespace(**{key: value for key, value in vars(union).items()
-                              if key != '_starter_lengths'})
+    return SimpleNamespace(
+        **{key: value for key, value in vars(union).items()
+            if key != '_starter_lengths'},
+    )
 
 
 class TestIndexedHotPath(unittest.TestCase):
     def test_constructor_signature_and_lazy_index_are_preserved(self):
-        self.assertEqual(list(inspect.signature(StarterUnion.__init__).parameters),
-                         ['self', 'merged_map', 'cap', 'bmp_mask', 'bmp_cap',
-                          'astral_mask', 'astral_cap', 'indexed'])
+        self.assertEqual(
+            list(inspect.signature(StarterUnion.__init__).parameters),
+            [
+                'self', 'merged_map', 'cap', 'bmp_mask', 'bmp_cap',
+                'astral_mask', 'astral_cap', 'indexed',
+            ],
+        )
         union = StarterUnion({'汉': '漢'}, 1)
         self.assertIsNone(union._starter_lengths)
         union.build_starter_index()
@@ -37,8 +43,10 @@ class TestIndexedHotPath(unittest.TestCase):
             union = StarterUnion(mapping, cap)
             union.build_starter_index()
             with self.subTest(cap=cap):
-                self.assertEqual(OpenCC.convert_union_indexed(text, union),
-                                 OpenCC.convert_union_indexed(text, legacy_union(union)))
+                self.assertEqual(
+                    OpenCC.convert_union_indexed(text, union),
+                    OpenCC.convert_union_indexed(text, legacy_union(union)),
+                )
         union = StarterUnion(mapping, 120)
         self.assertEqual(OpenCC.convert_union('汉字汉𠀀字!', union), 'HASTRAL!')
 
@@ -46,12 +54,14 @@ class TestIndexedHotPath(unittest.TestCase):
         rng = random.Random(20261004)
         for _ in range(100):
             mapping = {''.join(rng.choice('ab汉𠀀') for _ in range(rng.randint(1, 12))):
-                           rng.choice(['', 'X', '汉字']) for _ in range(80)}
+                rng.choice(['', 'X', '汉字']) for _ in range(80)}
             union = StarterUnion(mapping, rng.choice([0, 1, 5, 12]))
             union.build_starter_index()
             text = ''.join(rng.choice('ab汉𠀀!') for _ in range(300))
-            self.assertEqual(OpenCC.convert_union_indexed(text, union),
-                             OpenCC.convert_union_indexed(text, legacy_union(union)))
+            self.assertEqual(
+                OpenCC.convert_union_indexed(text, union),
+                OpenCC.convert_union_indexed(text, legacy_union(union)),
+            )
 
     def test_delimiter_behavior_at_short_text_threshold(self):
         cc = OpenCC()
@@ -68,18 +78,26 @@ class TestIndexedHotPath(unittest.TestCase):
         ranges = [(5, 7), (2, 3), (3, 4), (2, 4), (4, 4)]
         self.assertEqual(convert_range_group_union((text, ranges, union)), 'PAIRHZPAIR')
         self.assertEqual(convert_range_group_union((text, [], union)), '')
-        self.assertEqual(convert_range_group_union((text, ranges, legacy_union(union))),
-                         'PAIRHZPAIR')
+        self.assertEqual(
+            convert_range_group_union((text, ranges, legacy_union(union))),
+            'PAIRHZPAIR',
+        )
         unusual = [(-4, -2), (2, 100), (8, 2)]
-        self.assertEqual(convert_range_group_union((text, unusual, union)),
-                         convert_range_group_union((text, unusual, legacy_union(union))))
+        self.assertEqual(
+            convert_range_group_union((text, unusual, union)),
+            convert_range_group_union((text, unusual, legacy_union(union))),
+        )
 
     def test_precedence_and_pickle_round_trip(self):
         union = StarterUnion.merge_precedence([
-            ({'汉字': 'FIRST', '汉': ''}, 2), ({'汉字': 'SECOND', '字': 'Z'}, 2)])
+            ({'汉字': 'FIRST', '汉': ''}, 2), ({'汉字': 'SECOND', '字': 'Z'}, 2),
+        ])
         union.build_starter_index()
         restored = pickle.loads(pickle.dumps(union))
-        self.assertEqual(OpenCC.convert_union_indexed('汉字汉字汉', restored), 'FIRSTFIRST')
+        self.assertEqual(
+            OpenCC.convert_union_indexed('汉字汉字汉', restored),
+            'FIRSTFIRST',
+        )
         self.assertEqual(restored, union)
         # Older objects can arrive indexed without the new instance attribute.
         del restored._starter_lengths
@@ -87,8 +105,8 @@ class TestIndexedHotPath(unittest.TestCase):
 
     def test_all_configs_and_punctuation_match_mask_path(self):
         text = (
-                "汉字软件搜索后台发展头发，漢字軟體搜尋伺服器；𠀀😀「测试」。\n"
-                * 400
+            "汉字软件搜索后台发展头发，漢字軟體搜尋伺服器；𠀀😀「测试」。\n"
+            * 400
         )
         self.assertGreaterEqual(len(text), 10000)
 
@@ -115,7 +133,7 @@ class TestIndexedHotPath(unittest.TestCase):
                 ):
                     self.assertEqual(actual, expected)
                     self.assertFalse(
-                        actual.startswith("Conversion failed:")
+                        actual.startswith("Conversion failed:"),
                     )
 
     def test_parallel_threshold_and_chunking_are_preserved(self):
@@ -129,7 +147,10 @@ class TestIndexedHotPath(unittest.TestCase):
             pool.map.side_effect = lambda fn, grps: [fn(group) for group in grps]
             self.assertEqual(cc.union_replace(below, union), 'x，' * 499999 + 'H')
             pool_type.assert_not_called()
-            self.assertEqual(cc.union_replace(at_threshold, union), 'x，' * 499999 + 'H，')
+            self.assertEqual(
+                cc.union_replace(at_threshold, union),
+                'x，' * 499999 + 'H，',
+            )
             pool_type.assert_called_once()
             groups = pool.map.call_args[0][1]
             self.assertGreater(len(groups), 0)

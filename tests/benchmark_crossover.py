@@ -11,7 +11,6 @@ if str(ROOT) not in sys.path:
 from opencc_purepy.core import OpenCC
 from opencc_purepy.union_cache import UnionKey
 
-
 SAMPLE = "潦水尽而寒潭清，烟光凝而暮山紫。俨骖𬴂于上路，访风景于崇阿；临帝子之长洲，得天人之旧馆。层峦耸翠，上出重霄；飞阁流丹，下临无地。"
 SIZES = [100, 300, 1000, 3000, 10000, 30000, 100000, 300000, 1000000]
 
@@ -28,7 +27,10 @@ def benchmark_one(size: int, rounds: int = 5):
     text = build_text(size)
 
     cc_segment = OpenCC("s2t")
-    dictionaries = [cc_segment.dictionary.st_phrases, cc_segment.dictionary.st_characters]
+    dictionaries = [
+        cc_segment.dictionary.st_phrases,
+        cc_segment.dictionary.st_characters,
+    ]
     max_word_length = max(slot[1] for slot in dictionaries)
 
     cc_union = OpenCC("s2t")
@@ -71,7 +73,7 @@ def main():
             f"{len(text)},{averages['convert_segment_ms']:.3f},"
             f"{averages['convert_union_indexed_ms']:.3f},"
             f"{averages['union_replace_ms']:.3f},"
-            f"{fastest}"
+            f"{fastest}",
         )
 
 

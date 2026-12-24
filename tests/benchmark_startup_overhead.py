@@ -12,7 +12,6 @@ from opencc_purepy.core import OpenCC
 from opencc_purepy.dictionary_lib import DictionaryMaxlength
 from opencc_purepy.union_cache import UnionCache, UnionKey
 
-
 SAMPLE_TEXT = "汉字转换测试：意大利的罗马城不是一天里就能建成的。"
 
 
@@ -68,12 +67,15 @@ def benchmark_startup_overhead(
         end = time.perf_counter()
         timings["warm_convert_ms"].append((end - start) * 1000)
 
-    print(f"rounds={rounds} config={config} union_key={union_key.name} sample_len={len(sample_text)}")
+    print(
+        f"rounds={rounds} config={config} union_key={union_key.name} sample_len="
+        f"{len(sample_text)}",
+    )
     for name, values in timings.items():
         print(
             f"{name}: avg={_mean(values):8.3f} ms"
             f" min={min(values):8.3f} ms"
-            f" max={max(values):8.3f} ms"
+            f" max={max(values):8.3f} ms",
         )
 
 

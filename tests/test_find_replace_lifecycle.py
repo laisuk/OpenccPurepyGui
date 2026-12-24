@@ -1,5 +1,6 @@
 """Offscreen regression checks for selection styling and editor connections."""
 import os
+
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 import tempfile
@@ -40,8 +41,10 @@ class FindReplaceLifecycleTests(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
         cls.settings_dir = tempfile.TemporaryDirectory()
         QSettings.setDefaultFormat(QSettings.Format.IniFormat)
-        QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope,
-                          cls.settings_dir.name)
+        QSettings.setPath(
+            QSettings.Format.IniFormat, QSettings.Scope.UserScope,
+            cls.settings_dir.name,
+        )
         cls.app.setOrganizationName('FindReplaceLifecycleTests')
         cls.app.setApplicationName('FindReplaceLifecycleTests')
 
@@ -176,8 +179,10 @@ class FindReplaceLifecycleTests(unittest.TestCase):
         self.dialog.refresh()
         highlights = self.source.extraSelections()
         self.assertEqual(len(highlights), 2)
-        self.assertEqual(highlights[0].format.background().color().getRgb(),
-                         (255, 214, 102, 125))
+        self.assertEqual(
+            highlights[0].format.background().color().getRgb(),
+            (255, 214, 102, 125),
+        )
         self.dialog.navigate()
         self.assertEqual(self.source.textCursor().selectionStart(), 4)
         self.dialog.replace_edit.setText('dog')

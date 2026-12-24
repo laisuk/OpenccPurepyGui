@@ -921,7 +921,7 @@ def reflow_cjk_paragraphs_core(
                     if is_comma_like(last):
                         split_as_heading = False
                     elif current_looks_like_cont_marker and (
-                    not is_clause_or_end_punct(last)):
+                            not is_clause_or_end_punct(last)):
                         split_as_heading = False
                     else:
                         split_as_heading = True
@@ -1092,7 +1092,9 @@ def reflow_cjk_paragraphs_core(
 
         # 8a) Strong sentence boundary (handles 。！？, OCR . / :, “.”)
         if (not dialog_unclosed) and (
-        not buffer_has_unclosed_bracket) and ends_with_sentence_boundary(buffer):
+                not buffer_has_unclosed_bracket) and ends_with_sentence_boundary(
+            buffer,
+        ):
             append_seg(buffer)
             buffer = stripped
             d_reset()

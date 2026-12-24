@@ -9,7 +9,7 @@ def bench(name, fn):
     t0 = perf_counter()
     out = fn()
     t1 = perf_counter()
-    print(f"{name}_ms={(t1-t0)*1000:.1f} len={len(out)}")
+    print(f"{name}_ms={(t1 - t0) * 1000:.1f} len={len(out)}")
 
 
 def main():
@@ -25,17 +25,22 @@ def main():
         class DisabledPool:
             def __init__(self, *a, **k):
                 raise AssertionError("pool should not be used")
+
         core.Pool = DisabledPool
         # emulate serial branch by forcing threshold miss
         orig_get_split_ranges = cc.get_split_ranges
+
         def same_ranges(t, inclusive=True):
             return ranges
+
         cc.get_split_ranges = same_ranges
         orig_cpu_count = core.cpu_count
         core.cpu_count = lambda: 1
+
         # patch branch condition by wrapping method logic locally
         def serial_union_replace():
             return "".join(OpenCC.convert_union(text[s:e], union) for (s, e) in ranges)
+
         bench("union_replace_serial", serial_union_replace)
     finally:
         core.Pool = orig_pool

@@ -1,5 +1,6 @@
 """Offscreen checks for gutter layout, editor behavior, and saved visibility."""
 import os
+
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import tempfile
 import unittest
@@ -16,7 +17,11 @@ class LineNumberTests(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
         cls.settings_dir = tempfile.TemporaryDirectory()
         QSettings.setDefaultFormat(QSettings.Format.IniFormat)
-        QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, cls.settings_dir.name)
+        QSettings.setPath(
+            QSettings.Format.IniFormat,
+            QSettings.Scope.UserScope,
+            cls.settings_dir.name,
+        )
         cls.app.setOrganizationName("LineNumberTests")
         cls.app.setApplicationName("LineNumberTests")
 
@@ -53,7 +58,10 @@ class LineNumberTests(unittest.TestCase):
             selection = QTextEdit.ExtraSelection()
             cursor = editor.textCursor()
             cursor.movePosition(QTextCursor.MoveOperation.End)
-            cursor.movePosition(QTextCursor.MoveOperation.PreviousWord, QTextCursor.MoveMode.KeepAnchor)
+            cursor.movePosition(
+                QTextCursor.MoveOperation.PreviousWord,
+                QTextCursor.MoveMode.KeepAnchor,
+            )
             selection.cursor = cursor
             editor.setExtraSelections([selection])
             editor.setTextCursor(cursor)
@@ -67,22 +75,28 @@ class LineNumberTests(unittest.TestCase):
             editor.fileDropped.connect(paths.append)
             mime = QMimeData()
             mime.setText("dropped text")
-            event = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction, mime,
-                               Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+            event = QDropEvent(
+                QPointF(5, 5), Qt.DropAction.CopyAction, mime,
+                Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+            )
             editor.dropEvent(event)
             self.assertTrue(event.isAccepted())
             self.assertEqual(editor.toPlainText(), "dropped text")
             self.assertEqual(editor.content_filename, "")
             self.assertEqual(paths, [""])
-            for extension, signal in [("txt", editor.fileDropped), ("pdf", editor.pdfDropped),
-                                      ("docx", editor.openXmlDropped)]:
+            for extension, signal in [
+                ("txt", editor.fileDropped), ("pdf", editor.pdfDropped),
+                ("docx", editor.openXmlDropped),
+            ]:
                 received = []
                 signal.connect(received.append)
                 mime = QMimeData()
                 path = "C:/example." + extension
                 mime.setUrls([QUrl.fromLocalFile(path)])
-                event = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction, mime,
-                                   Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+                event = QDropEvent(
+                    QPointF(5, 5), Qt.DropAction.CopyAction, mime,
+                    Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                )
                 editor.dropEvent(event)
                 self.assertTrue(event.isAccepted())
                 self.assertEqual(received, [path])
@@ -106,7 +120,10 @@ class LineNumberTests(unittest.TestCase):
                 action.setChecked(not expected)
                 self.assertEqual(source.lineNumbersVisible(), not expected)
                 self.assertEqual(destination.lineNumbersVisible(), not expected)
-                self.assertEqual(QSettings().value("editor/showLineNumbers", type=bool), not expected)
+                self.assertEqual(
+                    QSettings().value("editor/showLineNumbers", type=bool),
+                    not expected,
+                )
             finally:
                 window.close()
 

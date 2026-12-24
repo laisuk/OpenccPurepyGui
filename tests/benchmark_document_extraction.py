@@ -18,7 +18,6 @@ import tracemalloc
 import types
 from zipfile import ZIP_DEFLATED, ZipFile
 
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -37,7 +36,10 @@ def generated_document(path, kind):
         start = f'<root xmlns:text="{ns}">'
         paragraph = f"<text:p>{line}</text:p>"
         end = "</root>"
-    with ZipFile(path, "w", ZIP_DEFLATED) as archive, archive.open(entry, "w") as stream:
+    with ZipFile(path, "w", ZIP_DEFLATED) as archive, archive.open(
+            entry,
+            "w",
+    ) as stream:
         stream.write(start.encode())
         block = paragraph.encode() * 1000
         for _ in range(50):
@@ -51,7 +53,7 @@ def extractor(kind, revision):
         module = types.ModuleType("baseline_" + name)
         sys.modules[module.__name__] = module
         source = subprocess.check_output(
-            ["git", "show", f"{revision}:openxml_module/{name}.py"], cwd=str(ROOT)
+            ["git", "show", f"{revision}:openxml_module/{name}.py"], cwd=str(ROOT),
         )
         exec(compile(source, module.__name__, "exec"), module.__dict__)
     else:
@@ -100,7 +102,10 @@ def main():
             path = Path(folder) / ("large." + args.kind)
             generated_document(path, args.kind)
         with ZipFile(path) as archive:
-            print("Largest ZIP entry (bytes):", max(entry.file_size for entry in archive.infolist()))
+            print(
+                "Largest ZIP entry (bytes):",
+                max(entry.file_size for entry in archive.infolist()),
+            )
 
         times = []
         for _ in range(3):
@@ -108,8 +113,16 @@ def main():
             result = extract(path)
             times.append(time.perf_counter() - started)
             del result
-        print("Seconds:", [round(value, 4) for value in times], "median:", round(statistics.median(times), 4))
-        print("Peak process working set before tracemalloc (bytes):", peak_working_set())
+        print(
+            "Seconds:",
+            [round(value, 4) for value in times],
+            "median:",
+            round(statistics.median(times), 4),
+        )
+        print(
+            "Peak process working set before tracemalloc (bytes):",
+            peak_working_set(),
+        )
         tracemalloc.start()
         result = extract(path)
         _, peak = tracemalloc.get_traced_memory()

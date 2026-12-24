@@ -21,7 +21,10 @@ class TestOpenCC(unittest.TestCase):
         simplified = "汉字转换测试：意大利的罗马城不是一天里就能建成的"
         result = self.converter.s2t(simplified)
         self.assertIsInstance(result, str)
-        self.assertEqual(result, "漢字轉換測試：意大利的羅馬城不是一天裡就能建成的")  # Expect some output
+        self.assertEqual(
+            result,
+            "漢字轉換測試：意大利的羅馬城不是一天裡就能建成的",
+        )  # Expect some output
 
     def test_t2s_conversion(self):
         traditional = "漢字轉換測試：意大利的羅馬城不是一天裡就能建成的"
@@ -34,7 +37,10 @@ class TestOpenCC(unittest.TestCase):
         simplified = "汉字转换测试：意大利的罗马城不是一天里就能建成的"
         result = self.converter.s2twp(simplified)
         self.assertIsInstance(result, str)
-        self.assertEqual(result, "漢字轉換測試：義大利的羅馬城不是一天裡就能建成的")  # Expect some output
+        self.assertEqual(
+            result,
+            "漢字轉換測試：義大利的羅馬城不是一天裡就能建成的",
+        )  # Expect some output
 
     def test_s2twp_applies_taiwan_phrase_and_variant_normalization(self):
         self.assertEqual(self.converter.s2twp("软件为"), "軟體為")
@@ -50,10 +56,16 @@ class TestOpenCC(unittest.TestCase):
         forward_refs = self.converter._get_dict_refs("t2twp")
         reverse_refs = self.converter._get_dict_refs("tw2tp")
 
-        self.assertIs(forward_refs.round_1, self.converter.union_cache.get_union(UnionKey.TwTriple))
+        self.assertIs(
+            forward_refs.round_1,
+            self.converter.union_cache.get_union(UnionKey.TwTriple),
+        )
         self.assertIsNone(forward_refs.round_2)
         self.assertIsNone(forward_refs.round_3)
-        self.assertIs(reverse_refs.round_1, self.converter.union_cache.get_union(UnionKey.TwRevTriple))
+        self.assertIs(
+            reverse_refs.round_1,
+            self.converter.union_cache.get_union(UnionKey.TwRevTriple),
+        )
         self.assertIsNone(reverse_refs.round_2)
         self.assertIsNone(reverse_refs.round_3)
 
@@ -61,10 +73,16 @@ class TestOpenCC(unittest.TestCase):
         forward_refs = self.converter._get_dict_refs("t2hkp")
         reverse_refs = self.converter._get_dict_refs("hk2tp")
 
-        self.assertIs(forward_refs.round_1, self.converter.union_cache.get_union(UnionKey.HkTriple))
+        self.assertIs(
+            forward_refs.round_1,
+            self.converter.union_cache.get_union(UnionKey.HkTriple),
+        )
         self.assertIsNone(forward_refs.round_2)
         self.assertIsNone(forward_refs.round_3)
-        self.assertIs(reverse_refs.round_1, self.converter.union_cache.get_union(UnionKey.HkRevTriple))
+        self.assertIs(
+            reverse_refs.round_1,
+            self.converter.union_cache.get_union(UnionKey.HkRevTriple),
+        )
         self.assertIsNone(reverse_refs.round_2)
         self.assertIsNone(reverse_refs.round_3)
 
@@ -136,8 +154,14 @@ class TestOpenCC(unittest.TestCase):
         )
 
         self.assertEqual(OpenCC("t2jp", dictionary=dictionary).convert("廣"), "广")
-        self.assertEqual(OpenCC("jp2t", dictionary=dictionary).convert("広"), "廣-custom")
-        self.assertEqual(OpenCC("jp2t", dictionary=dictionary).convert("広国"), "廣國-custom")
+        self.assertEqual(
+            OpenCC("jp2t", dictionary=dictionary).convert("広"),
+            "廣-custom",
+        )
+        self.assertEqual(
+            OpenCC("jp2t", dictionary=dictionary).convert("広国"),
+            "廣國-custom",
+        )
 
     def test_invalid_config(self):
         with self.assertRaises(ValueError):
@@ -231,7 +255,10 @@ class TestOpenCC(unittest.TestCase):
         punct_refs = converter._get_dict_refs("t2tw_punct")
         self.assertIsNot(plain_refs, punct_refs)
         self.assertIsNone(plain_refs.round_2)
-        self.assertIs(punct_refs.round_2, converter.union_cache.ensure_indexed(UnionKey.StPunctOnly))
+        self.assertIs(
+            punct_refs.round_2,
+            converter.union_cache.ensure_indexed(UnionKey.StPunctOnly),
+        )
 
     def test_segment_replace_matches_direct_conversion_for_short_punctuated_text(self):
         refs = self.converter._get_dict_refs("s2t")
@@ -252,7 +279,12 @@ class TestOpenCC(unittest.TestCase):
 
         from tempfile import NamedTemporaryFile
 
-        with NamedTemporaryFile("w", encoding="utf-8", suffix=".json", delete=False) as handle:
+        with NamedTemporaryFile(
+                "w",
+                encoding="utf-8",
+                suffix=".json",
+                delete=False,
+        ) as handle:
             json.dump(old_json, handle, ensure_ascii=False)
             path = handle.name
 
@@ -291,8 +323,14 @@ class TestOpenCC(unittest.TestCase):
             },
         )
 
-        self.assertEqual(OpenCC("s2hkp", dictionary=dictionary).convert("搜索测试"), "搜尋測試")
-        self.assertEqual(OpenCC("hk2sp", dictionary=dictionary).convert("搜尋測試"), "搜索测试")
+        self.assertEqual(
+            OpenCC("s2hkp", dictionary=dictionary).convert("搜索测试"),
+            "搜尋測試",
+        )
+        self.assertEqual(
+            OpenCC("hk2sp", dictionary=dictionary).convert("搜尋測試"),
+            "搜索测试",
+        )
 
         dictionary = DictionaryMaxlength.from_json().with_custom_dicts(
             overrides={
@@ -320,7 +358,10 @@ class TestOpenCC(unittest.TestCase):
             hk_rev_override = temp_dir / "HKPhrasesRevOverride.txt"
 
             hk_append.write_text("搜索測試\t搜尋測試\n", encoding="utf-8")
-            hk_rev_append.write_text("搜尋測試\t搜索測試\n細路哥\t小男孩\n", encoding="utf-8")
+            hk_rev_append.write_text(
+                "搜尋測試\t搜索測試\n細路哥\t小男孩\n",
+                encoding="utf-8",
+            )
             hk_override.write_text("搜索\t搵嘢\n", encoding="utf-8")
             hk_rev_override.write_text("搵嘢\t搜索\n", encoding="utf-8")
 
@@ -333,20 +374,24 @@ class TestOpenCC(unittest.TestCase):
             )
 
             self.assertEqual(cc.convert("搜索测试"), "搜尋測試")
-            self.assertEqual(OpenCC.from_dicts(
-                config="hk2sp",
-                appends={
-                    DictSlot.HKPhrases: hk_append,
-                    DictSlot.HKPhrasesRev: hk_rev_append,
-                },
-            ).convert("搜尋測試"), "搜索测试")
+            self.assertEqual(
+                OpenCC.from_dicts(
+                    config="hk2sp",
+                    appends={
+                        DictSlot.HKPhrases: hk_append,
+                        DictSlot.HKPhrasesRev: hk_rev_append,
+                    },
+                ).convert("搜尋測試"), "搜索测试",
+            )
 
-            self.assertEqual(OpenCC.from_dict_files(
-                config="hk2sp",
-                specs=[
-                    CustomDictSpec(DictSlot.HKPhrasesRev, "append", hk_rev_append),
-                ],
-            ).convert("這個細路哥很靈活"), "这个小男孩很灵活")
+            self.assertEqual(
+                OpenCC.from_dict_files(
+                    config="hk2sp",
+                    specs=[
+                        CustomDictSpec(DictSlot.HKPhrasesRev, "append", hk_rev_append),
+                    ],
+                ).convert("這個細路哥很靈活"), "这个小男孩很灵活",
+            )
 
             dictionary = DictionaryMaxlength.from_dicts(
                 overrides={
@@ -397,7 +442,7 @@ class TestOpenCC(unittest.TestCase):
         result = cc.detofu_with_custom_pairs(
             "𱁬",
             DeTofuLevel.ExtB,
-            {"𱁬": "?"}
+            {"𱁬": "?"},
         )
 
         self.assertEqual(result, "?")
@@ -410,7 +455,7 @@ class TestOpenCC(unittest.TestCase):
         result = cc.detofu_with_custom_pairs(
             "𱁬",
             "all",
-            {"𱁬": "?"}
+            {"𱁬": "?"},
         )
 
         self.assertEqual(result, "?")
@@ -433,7 +478,7 @@ class TestOpenCC(unittest.TestCase):
             result = cc.detofu_with_custom_file(
                 "𱁬",
                 DeTofuLevel.ExtB,
-                path
+                path,
             )
 
             self.assertEqual(result, "?")

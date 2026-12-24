@@ -15,7 +15,11 @@ def _mean(values: Sequence[float]) -> float:
     return sum(values, 0.0) / len(values) if values else 0.0
 
 
-def benchmark_conversion_scenarios(input_text: str, config: str = "s2t", rounds: int = 20):
+def benchmark_conversion_scenarios(
+    input_text: str,
+    config: str = "s2t",
+    rounds: int = 20,
+):
     cold_total_ms = []
     post_init_cold_ms = []
     warm_ms = []
@@ -51,7 +55,7 @@ def benchmark_conversion_scenarios(input_text: str, config: str = "s2t", rounds:
         f" | cold_total: {_mean(cold_total_ms):8.3f} ms"
         f" | post_init_cold: {_mean(post_init_cold_ms):8.3f} ms"
         f" | warm: {_mean(warm_ms):8.3f} ms"
-        f" | rounds={rounds}"
+        f" | rounds={rounds}",
     )
 
 

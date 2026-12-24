@@ -1,5 +1,6 @@
 """Regression coverage for Find/Replace editor targeting (offscreen Qt)."""
 import os
+
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 import tempfile
@@ -14,8 +15,12 @@ class FindReplaceTargetTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
         cls.settings_dir = tempfile.TemporaryDirectory()
-        QSettings.setDefaultFormat(QSettings.IniFormat)
-        QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, cls.settings_dir.name)
+        QSettings.setDefaultFormat(QSettings.Format.IniFormat)
+        QSettings.setPath(
+            QSettings.Format.IniFormat,
+            QSettings.Scope.UserScope,
+            cls.settings_dir.name,
+        )
         cls.app.setOrganizationName('FindReplaceTargetTests')
         cls.app.setApplicationName('FindReplaceTargetTests')
 
@@ -35,6 +40,7 @@ class FindReplaceTargetTests(unittest.TestCase):
         destination.setPlainText('cat destination cat')
         window.show_find_replace(True)
         dialog = window._find_replace_dialog
+        assert dialog is not None
         self.addCleanup(dialog.close)
         dialog.find_edit.setText('cat')
         dialog.replace_edit.setText('dog')

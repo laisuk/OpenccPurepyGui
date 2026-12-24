@@ -138,11 +138,11 @@ class AboutDialog(QDialog):
 
         browser.setHtml(
             f"""
-        <div style="line-height:1.35;">
-          <div>{links_line}</div>
-          {details_html}
-        </div>
-        """.strip(),
+            <div style="line-height:1.35;">
+                <div>{links_line}</div>
+                {details_html}
+            </div>
+            """.strip(),
         )
         root.addWidget(browser)
 
@@ -183,18 +183,18 @@ class AboutDialog(QDialog):
         # Lightweight, modern-ish styling without fighting OS theme too much
         self.setStyleSheet(
             """
-                    QLabel#AboutTitle {
-                        font-size: 18px;
-                        font-weight: 700;
-                    }
-                    QLabel#AboutSubtitle {
-                        color: palette(window-text);
-                    }
-                    QLabel#AboutDesc {
-                        color: palette(window-text);
-                    }
-                    QTextBrowser#AboutBrowser {
-                        color: palette(text);
-                    }
-                    """,
+            QLabel#AboutTitle {
+                font-size: 18px;
+                font-weight: 700;
+            }
+            QLabel#AboutSubtitle {
+                color: palette(window-text);
+            }
+            QLabel#AboutDesc {
+                color: palette(window-text);
+            }
+            QTextBrowser#AboutBrowser {
+                color: palette(text);
+            }
+            """,
         )

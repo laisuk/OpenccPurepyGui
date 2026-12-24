@@ -163,7 +163,12 @@ def test_dictionary_json_preserves_forward_variant_phrase_slots():
         },
     )
 
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json", delete=False) as handle:
+    with tempfile.NamedTemporaryFile(
+            "w",
+            encoding="utf-8",
+            suffix=".json",
+            delete=False,
+    ) as handle:
         path = Path(handle.name)
 
     try:
@@ -263,6 +268,7 @@ def test_legacy_custom_dict_dir_without_punctuation_files_loads():
     finally:
         shutil.rmtree(legacy_dir)
 
+
 def test_dictionary_with_custom_dicts_appends_exact_pairs_with_spaces():
     dictionary = DictionaryMaxlength.from_json().with_custom_dicts(
         appends={
@@ -276,6 +282,7 @@ def test_dictionary_with_custom_dicts_appends_exact_pairs_with_spaces():
 
     assert cc.convert("馬斯克 著") == "馬斯克 著"
 
+
 def test_dictionary_with_custom_dicts_append_late_comer_wins_existing_key():
     dictionary = DictionaryMaxlength.from_json().with_custom_dicts(
         appends={
@@ -288,6 +295,7 @@ def test_dictionary_with_custom_dicts_append_late_comer_wins_existing_key():
     cc = OpenCC(config="s2t", dictionary=dictionary)
 
     assert cc.convert("汉字转换") == "測字轉換"
+
 
 def test_dictionary_with_custom_dicts_override_replaces_entire_slot():
     dictionary = DictionaryMaxlength.from_json().with_custom_dicts(
@@ -308,6 +316,7 @@ def test_dictionary_with_custom_dicts_override_replaces_entire_slot():
     assert cc.convert("帕兰蒂尔") == "柏蘭蒂爾"
     assert cc.convert("汉字") == "漢字"
 
+
 def test_dictionary_with_custom_dict_files_appends_custom_st_phrase():
     custom_dict = _write_custom_dict()
 
@@ -323,6 +332,7 @@ def test_dictionary_with_custom_dict_files_appends_custom_st_phrase():
         assert cc.convert("帕兰蒂尔是一家公司") == "柏蘭蒂爾是一家公司"
     finally:
         _cleanup_custom_dict()
+
 
 def test_dictionary_with_custom_dict_files_override_replaces_entire_slot():
     _CUSTOM_OVERRIDE_DICT.write_text(
@@ -349,6 +359,7 @@ def test_dictionary_with_custom_dict_files_override_replaces_entire_slot():
     finally:
         _cleanup_custom_dict()
 
+
 def test_dictionary_with_custom_dict_files_uses_opencc_file_contract_not_exact_space_key():
     _CUSTOM_DICT.write_text(
         " 著\t著\n",
@@ -369,6 +380,7 @@ def test_dictionary_with_custom_dict_files_uses_opencc_file_contract_not_exact_s
     finally:
         _cleanup_custom_dict()
 
+
 def test_dictionary_with_custom_dicts_supports_string_slot_names():
     dictionary = DictionaryMaxlength.from_json().with_custom_dicts(
         appends={
@@ -381,6 +393,7 @@ def test_dictionary_with_custom_dicts_supports_string_slot_names():
     cc = OpenCC(config="s2t", dictionary=dictionary)
 
     assert cc.convert("帕兰蒂尔") == "柏蘭蒂爾"
+
 
 def test_dictionary_with_custom_dict_files_supports_string_slot_names():
     custom_dict = _write_custom_dict()
@@ -398,6 +411,7 @@ def test_dictionary_with_custom_dict_files_supports_string_slot_names():
     finally:
         _cleanup_custom_dict()
 
+
 def test_shared_provider_rejects_post_load_custom_dicts():
     provider = DictionaryMaxlength.get_provider()
 
@@ -412,6 +426,7 @@ def test_shared_provider_rejects_post_load_custom_dicts():
         raise AssertionError("Expected RuntimeError")
     except RuntimeError as exc:
         assert "shared DictionaryMaxlength provider" in str(exc)
+
 
 def test_shared_provider_rejects_post_load_custom_dict_files():
     custom_dict = _write_custom_dict()
