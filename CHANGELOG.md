@@ -18,6 +18,9 @@ the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 - Update curated Unicode Compatibility mapping table.
 - Update dictionary data.
 - Add exact second-scalar prefix filter for S2T unions
+- Stream Office and EPUB entries and preserve processing errors during ZIP cleanup.
+- Validate temporary EPUB archives before replacement and reject source aliases.
+- Use per-document font markers and reject missing, repeated or reordered markers.
 
 ---
 
