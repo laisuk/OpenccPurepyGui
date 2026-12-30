@@ -22,6 +22,12 @@ the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
 - Validate temporary EPUB archives before replacement and reject source aliases.
 - Use per-document font markers and reject missing, repeated or reordered markers.
 
+### Fixed
+
+- Fixed EPUB creation on Windows RAM disks where canonical path
+  resolution fails with WinError 1, while preserving filesystem
+  containment checks and transactional output guarantees.
+
 ---
 
 ## [1.4.1] - 2026-12-04
